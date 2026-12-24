@@ -30,7 +30,7 @@ async function sample(){
 /* ---------- 制作 ---------- */
 const save=()=>{if(!editKey&&!store.set(KEY,cal))toast('草稿太大，浏览器存不下了，请别关闭页面')};
 const dates=()=>Array.from({length:cal.n},(_,i)=>Core.addDays(cal.start,i));
-function title(c){$('title').textContent=`给${c.to||'朋友'}的${c.n==7?'七':'八'}天惊喜`;const e=Core.addDays(c.start,c.n-1);$('sub').textContent=`${Core.short(c.start)}到${Core.short(e)}，每天开一扇窗`}
+function title(c){$('title').textContent=`给${c.to||'朋友'}的 ${c.n} 天惊喜`;const e=Core.addDays(c.start,c.n-1);$('sub').textContent=`${Core.short(c.start)}到${Core.short(e)}，每天开一扇窗`}
 function makeStage(){title(cal);drawStage(cal,dates().map((date,i)=>{const d=cal.days[i];return{date,sel:i==sel,icon:d.type&&!Core.missing(d)?d.type:'',label:Core.missing(d)||'已填好'}}))}
 function strip(){
   $('strip').innerHTML=dates().map((d,i)=>`<button type="button" class="date" data-day="${i}" aria-pressed="${i==sel}"><b>${+d.slice(8)}</b><span>${cal.days[i].type?(Core.missing(cal.days[i])?'未完成':TYPE[cal.days[i].type]):'空'}</span></button>`).join('');
