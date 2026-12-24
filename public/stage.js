@@ -1,6 +1,6 @@
 // 舞台：把场景画成房子，窗户是按钮。只负责显示，不管规则。
-const ICON={photo:'photo',book:'book',music:'song',bless:'thanks',plan:'moment'};
-const TYPE={photo:'照片',book:'书',music:'音乐',bless:'祝福',plan:'约定'};
+const ICON={photo:'photo',book:'book',music:'song',bless:'thanks',plan:'moment',place:'place'};
+const TYPE={photo:'照片',book:'书',music:'音乐',bless:'祝福',plan:'约定',place:'地点'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const $=i=>document.getElementById(i);
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -10,6 +10,10 @@ function sceneArt(style,theme,n){
   const c=LOOK[style+'-'+theme],k=brush(style=='book',theme=='winter'?'#12264f':'#571338');k.doors=doorsFor(n);
   return{c,k,art:(theme=='winter'?winterScene:summerScene)(k,c)};
 }
+// 蜡笔质感的界面：涂色块当背景，歪歪的线框当边框，同样只渲染一次
+const wax=(c,dark,n=34)=>picture(brush(true),[0,0,420,130],`<rect x="-20" y="-20" width="460" height="170" fill="${c}"/>`+many(n,i=>{const x=i*(520/n)-60;return`<path d="M${x} 150Q${x+30+rnd(i)*16} 60 ${x+70+rnd(i+5)*20} -20" fill="none" stroke="${i%3?dark:'#fff'}" stroke-opacity="${i%3?.3:.16}" stroke-width="${5+rnd(i+9)*6}"/>`}));
+const rough=(c,w)=>picture(brush(true),[0,0,160,160],`<g fill="none" stroke="${c}" stroke-linejoin="round" stroke-linecap="round"><path d="M34 13Q80 9 128 13Q148 16 147 36Q151 80 146 126Q143 147 124 147Q80 150 34 146Q13 144 13 124Q10 80 13 34Q15 14 34 13Z" stroke-width="${w}"/><path d="M30 17Q80 14 131 16Q146 20 144 40Q147 84 143 129" stroke-width="${w*.55}" stroke-opacity=".7"/></g>`);
+const dress=c=>{for(const[k,v]of Object.entries({wax:wax(c.acc,'#5a1420'),honey:wax('#ffdc8a','#d98a2b'),cream:wax('#fffaf0','#ecd9b4',0),'r-ink':rough(INK,9),'r-acc':rough(c.acc,13),'r-line':rough('#b89468',8)}))document.body.style.setProperty('--'+k,`url("${v}")`)};
 const BOX=[0,-300,1600,1480];
 let drawn='';
 // days: [{date, open, icon, can, sel}]；同一场景只重画窗户状态
@@ -18,6 +22,7 @@ function drawStage(cal,days){
   if(key!=drawn){
     drawn=key;const{c,k,art}=sceneArt(style,theme,n),b=document.body;b.classList.toggle('book',style=='book');b.classList.toggle('paper',style!='book');
     for(const[a,v]of[['sky',c.sky],['title',c.title],['acc',c.acc],['acc2',c.acc2]])b.style.setProperty('--'+a,v);
+    if(style=='book')dress(c);
     const pic=a=>`<img alt="" src="${picture(k,BOX,a,true)}">`;
     const doors=k.doors.map(([x,y,ww,h],i)=>{
       const L=r=>`<span class="leaf ${r?'r':'l'}" style="background-image:url(&quot;${leaf(k,theme,c,ww/2,h,r,i==n-1)}&quot;)"></span>`;

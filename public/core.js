@@ -1,9 +1,9 @@
 // 规则核心：浏览器和服务器共用。日期锁、谜题出题、判题都在这里。
 (function(root,make){typeof module=='object'&&module.exports?module.exports=make():root.Core=make()})(this,()=>{
-const MODES={photo:['direct','jigsaw'],book:['direct','sudoku'],music:['direct','code'],bless:['direct','scratch'],plan:['direct','scratch']};
-const FIELDS={photo:{title:40,text:300},book:{title:60,author:40,isbn:20,link:400,hint:120,text:300},music:{title:60,artist:40,link:400,hint:120,text:300},bless:{text:300},plan:{title:60,when:40,text:300}};
-const NEED={photo:['img'],book:['title'],music:['title'],bless:['text'],plan:['title']};
-const LABEL={img:'照片',title:'名字',text:'祝福',isbn:'ISBN',link:'歌曲链接'};
+const MODES={photo:['direct','jigsaw'],book:['direct','sudoku'],music:['direct','code'],bless:['direct','scratch'],plan:['direct','scratch'],place:['direct','checkin']};
+const FIELDS={photo:{title:40,text:300},book:{title:60,author:40,isbn:20,link:400,hint:120,text:300},music:{title:60,artist:40,link:400,hint:120,text:300},bless:{text:300},plan:{title:60,when:40,text:300},place:{title:60,spot:900,hint:200,text:300}};
+const NEED={photo:['img'],book:['title'],music:['title'],bless:['text'],plan:['title'],place:['title']};
+const LABEL={img:'照片',title:'名字',text:'祝福',isbn:'ISBN',link:'歌曲链接',spot:'位置',hint:'线索'};
 class Bad extends Error{}
 const str=(v,n)=>typeof v=='string'?v.trim().slice(0,n):'';
 const isDate=s=>/^\d{4}-\d\d-\d\d$/.test(s)&&!isNaN(Date.parse(s+'T00:00:00Z'))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)==s;
@@ -19,6 +19,22 @@ function isbn13(s){
   }
   return/^97[89]\d{10}$/.test(d)&&[...d].reduce((t,c,i)=>t+c*(i%2?3:1),0)%10==0?d:'';
 }
+// 位置：认经纬度（小数或度分秒）和带坐标的地图链接，返回 [纬度, 经度]，看不懂就返回 null
+function geo(s){
+  s=String(s||'').trim();try{s=decodeURIComponent(s)}catch{}
+  const N='(-?\\d{1,3}(?:\\.\\d+)?)',P=N+'\\s*[,，]\\s*\\+?'+N,find=r=>new RegExp(r,'i').exec(s);let m,a;
+  if(/^https?:/i.test(s))m=find('!3d'+N+'!4d'+N)||find('[?&](?:q|query|ll|sll|coordinate|destination|daddr|center)=(?:loc:)?'+P)||find('@'+P);
+  else if(a=[...s.matchAll(/(\d+)\s*°\s*(\d+)\s*['′’]\s*(\d+(?:\.\d+)?)\s*["″”]\s*([NSEW])/gi)],a.length==2)m=[0,...a.map(x=>(+x[1]+x[2]/60+x[3]/3600)*(/[SW]/i.test(x[4])?-1:1))];
+  else m=find('^[(（]?\\s*'+P+'\\s*[)）]?$');
+  const p=m&&[+m[1],+m[2]];return p&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180?p:null;
+}
+// 两点距离，单位米
+function distance(a,b){const r=Math.PI/180,h=Math.sin((b[0]-a[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((b[1]-a[1])*r/2)**2;return 12742e3*Math.asin(Math.min(1,Math.sqrt(h)))}
+const place=a=>a&&typeof a=='object'&&Number.isFinite(a.lat)&&Number.isFinite(a.lng)&&Math.abs(a.lat)<=90&&Math.abs(a.lng)<=180?[a.lat,a.lng]:null;
+// 手机定位有误差，最多替它多算 100 米
+const arrived=(d,a)=>{const g=geo(d.spot),p=place(a);return!!g&&!!p&&distance(g,p)<=(d.radius||100)+Math.min(100,Math.max(0,+a.acc||0))};
+// 只说大概多远，不给准确距离
+const near=(d,a)=>{const g=geo(d.spot),p=place(a);if(!g||!p)return'';const m=distance(g,p),k=[[500,'500 米'],[1e3,'1 公里'],[3e3,'3 公里'],[1e4,'10 公里'],[5e4,'50 公里']].find(x=>m<=x[0]);return k?`不到 ${k[1]}`:'超过 50 公里'};
 function rng(seed){let h=2166136261;for(const c of seed)h=Math.imul(h^c.codePointAt(0),16777619);return()=>{h=Math.imul(h^h>>>15,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return(h>>>0)/4294967296}}
 function shuffle(a,r){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 /* ---------- 数独：格子是 0–80，0 表示空 ---------- */
@@ -63,8 +79,9 @@ function sudoku(isbn,level,seed){
 // 检查一天的内容；返回缺少的东西，空字符串表示填好了
 function missing(d){
   if(!d||!MODES[d.type])return'还没选礼物';
-  const need=[...NEED[d.type]];if(d.mode=='sudoku')need.push('isbn');if(d.mode=='code')need.push('link');
+  const need=[...NEED[d.type]];if(d.mode=='sudoku')need.push('isbn');if(d.mode=='code')need.push('link');if(d.mode=='checkin')need.push('spot','hint');
   for(const k of need)if(!d[k])return'还缺'+(d.type=='plan'&&k=='title'?'约定':LABEL[k]);
+  if(d.spot&&!geo(d.spot))return'看不懂这个位置，请贴经纬度';
   if(d.isbn&&!isbn13(d.isbn))return'ISBN 不对，请核对一下';
   if(d.link&&!/^https?:\/\/[^\s]+$/i.test(d.link))return'链接要以 https:// 开头';
   return'';
@@ -73,8 +90,9 @@ function cleanDay(d){
   d=d&&typeof d=='object'?d:{};if(!MODES[d.type])return{};
   const old={title:'sudoku',isbn:'sudoku',cipher:'sudoku',scramble:'scratch'},m=old[d.mode]||d.mode,o={type:d.type,mode:MODES[d.type].includes(m)?m:'direct'};
   for(const[k,n]of Object.entries(FIELDS[d.type]))o[k]=str(d[k],n);
-  if(['photo','book'].includes(d.type)&&typeof d.img=='string'&&d.img.length<6.5e5&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d.img))o.img=d.img;
+  if(['photo','book','place'].includes(d.type)&&typeof d.img=='string'&&d.img.length<6.5e5&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d.img))o.img=d.img;
   if(d.type=='book')o.level=['easy','mid','hard'].includes(d.level)?d.level:'mid';
+  if(d.type=='place'){o.radius=[100,300,1000].includes(d.radius)?d.radius:100;o.skip=d.skip===true}
   if(d.type=='photo')o.size=d.size==4?4:3;
   return o;
 }
@@ -93,6 +111,7 @@ function puzzle(d,seed){
   const q={mode:d.mode};
   if(d.mode=='jigsaw')Object.assign(q,{img:d.img,size:d.size,seed});
   if(d.mode=='sudoku')Object.assign(q,{hint:d.hint},sudoku(isbn13(d.isbn),d.level,seed));
+  if(d.mode=='checkin')Object.assign(q,{hint:d.hint,skip:!!d.skip});
   if(d.mode=='code')Object.assign(q,{hint:d.hint,link:d.link});
   return q;
 }
@@ -107,8 +126,9 @@ const giftOf=d=>({...d,isbn:d.isbn?isbn13(d.isbn):''});
 function solve(c,today,i,answer,giveup){
   const d=c.days[i];if(!d||!d.type)return{ok:false,error:'没有这一天'};
   const date=addDays(c.start,i);if(diff(today,date)<0)return{ok:false,locked:true,error:short(date)+'才能打开'};
-  const right={direct:()=>true,jigsaw:()=>answer==='done',scratch:()=>true,code:()=>true,sudoku:()=>String(answer)==isbn13(d.isbn)}[d.mode]();
-  return giveup===true||right?{ok:true,gift:giftOf(d)}:{ok:false};
+  const right={direct:()=>true,jigsaw:()=>answer==='done',scratch:()=>true,code:()=>true,checkin:()=>arrived(d,answer),sudoku:()=>String(answer)==isbn13(d.isbn)}[d.mode]();
+  if(right||giveup===true&&(d.mode!='checkin'||d.skip))return{ok:true,gift:giftOf(d)};
+  return d.mode=='checkin'?{ok:false,near:near(d,answer)}:{ok:false};
 }
-return{MODES,FIELDS,Bad,clean,cleanDay,missing,view,solve,isbn13,addDays,diff,todayIn,goodTz,isDate,short,sudoku,sudokuSolve,logical,PEERS,rng,shuffle};
+return{geo,distance,MODES,FIELDS,Bad,clean,cleanDay,missing,view,solve,isbn13,addDays,diff,todayIn,goodTz,isDate,short,sudoku,sudokuSolve,logical,PEERS,rng,shuffle};
 });

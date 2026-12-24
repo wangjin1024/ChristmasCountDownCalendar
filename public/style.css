@@ -51,7 +51,7 @@ label:has(:checked),.seg [aria-pressed=true]{background:var(--acc);color:#fff}fi
 .date{display:grid;padding:6px 0;border:2px solid var(--line);border-radius:9px;background:#fff;line-height:1.15}.date b{font-size:22px;font-weight:400}.date span{font-size:13px;color:#75594b;white-space:nowrap}
 .date[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}.date[aria-pressed=true] span{color:#fff}
 #editor{display:grid;gap:12px}#editor h2{margin:4px 0 0;font-size:25px;line-height:1.2;font-weight:inherit}#editor h3{margin:4px 0 -4px;font-size:19px;font-weight:400}
-.types{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.types button{display:grid;justify-items:center;padding:7px 2px;border:2px solid var(--line);border-radius:12px;background:#fff}.types img{width:46px;height:46px}
+.types{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}.types button{display:grid;justify-items:center;padding:7px 2px;border:2px solid var(--line);border-radius:12px;background:#fff}.types img{width:44px;height:44px}#editor .where{justify-content:flex-start;margin:-4px 0}.where a{display:grid;align-items:center}
 .modes{display:grid;gap:6px}.modes button{display:grid;text-align:start;padding:8px 14px;border:2px solid var(--line);border-radius:12px;background:#fff;line-height:1.35}.modes b{font-weight:400;font-size:18px}.modes span{font-size:15px;color:#75594b}
 .types [aria-pressed=true],.modes [aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
 .up{display:flex;align-items:center;gap:14px}.up img{height:92px;max-width:150px;object-fit:cover;border:5px solid #fff;box-shadow:0 2px 7px #0004;transform:rotate(-2deg)}
@@ -100,3 +100,15 @@ dialog::backdrop{background:#1a1420b0}
 @media(prefers-reduced-motion:reduce){.leaf{transition:none}.rise,.card,.can .no,.shake,.card.no-no{animation:none}.fall{display:none}}
 #ct:focus{outline:none}
 #card a.btn.ghost{margin:6px 0 12px}
+
+/* 蜡笔界面：线框用 border-image，涂色用背景图 */
+.book :is(.btn,.date,.types button,.modes button,fieldset,.seg,input:not([type=radio],[type=file]),textarea,.card,.grid,header>div){border-style:solid;border-image:var(--r-line) 25%/14px/3px stretch}
+.book :is(input,textarea):focus{border-image-source:var(--r-acc)}
+.book :is(.btn,.btn.ghost){border-image-source:var(--r-acc);border-image-width:16px}
+.book :is(.btn:not(.ghost),.date[aria-pressed=true],.seg [aria-pressed=true],label:has(:checked),#sim #back,.can .no,.secret .on){background:var(--acc) var(--wax) center/420px 130px}
+.book :is(.types,.modes) [aria-pressed=true]{border-image-source:var(--r-acc);box-shadow:none;background:#fff3cf var(--honey) center/420px 130px}
+.book :is(.pad button,.grid .key,.secret b:not(.on)){background:#ffe3a6 var(--honey) center/420px 130px}.book .pad button{border-radius:16px 12px 18px 10px/12px 18px 10px 16px;box-shadow:none}
+.book .date[aria-pressed=true]{border-image-source:var(--r-ink)}
+body.book:is(body) :is(.card,header>div){border:3px solid transparent;border-radius:14px;border-image:var(--r-ink) 25%/24px/3px stretch;background:#fffaf0 var(--cream) center/420px 130px;background-clip:padding-box}
+body.book:is(body) .grid{border-image:var(--r-ink) 25%/16px/4px round;overflow:visible}
+.book #panel{background:#fffaf0 var(--cream) center top/420px 130px}.book :is(#bar,#sim){background:#fffaf0 var(--cream) center/420px 130px}

@@ -13,26 +13,36 @@ function musicCode(link,official){
 function wireCode(root){const i=root.querySelector('.spot');if(i){const show=()=>{if(i.naturalWidth)i.parentNode.classList.add('has')};i.complete?show():i.onload=show}}
 // 没贴链接就用 ISBN 找豆瓣页面
 const bookLink=g=>{const own=webLink(g.link),u=own||(g.isbn?`https://book.douban.com/isbn/${g.isbn}/`:'');if(!u)return'';const db=/(^|\.)douban\.com$/.test(new URL(u).hostname);return`<a class="btn ghost" target="_blank" rel="noopener noreferrer" href="${esc(u)}">${db?'去豆瓣看看':'去看看这本书'}</a>`};
+const mapLink=s=>{const p=Core.geo(s);return p?`https://www.google.com/maps/search/?api=1&query=${p.join('%2C')}`:''};
 const listen=u=>webLink(u)?`<a class="btn ghost" target="_blank" rel="noopener noreferrer" href="${esc(webLink(u))}">去听听看</a>`:'';
 function giftHTML(g,style){
   const p=t=>t?`<p>${esc(t)}</p>`:'',h=t=>t?`<h2 id="ct">${esc(t)}</h2>`:'',ic=`<img class="ic" alt="" src="${icon(g.type,style)}">`;
   if(g.type=='photo')return`<div class="pola"><img alt="${esc(g.title||'照片')}" src="${esc(g.img)}"></div>${h(g.title||'送你一张照片')}${p(g.text)}`;
   if(g.type=='book')return`${g.img?`<img class="cover" alt="封面" src="${esc(g.img)}">`:ic}${h(g.title)}${g.author?`<small>${esc(g.author)}</small>`:''}${p(g.text)}${g.isbn?`<small>ISBN ${esc(g.isbn)}</small>`:''}${bookLink(g)}`;
   if(g.type=='music')return`${g.link?musicCode(g.link,true):ic}${h(g.title)}${g.artist?`<small>${esc(g.artist)}</small>`:''}${p(g.text)}${listen(g.link)}`;
+  if(g.type=='place')return`${g.img?`<div class="pola"><img alt="${esc(g.title)}" src="${esc(g.img)}"></div>`:ic}${h(g.title)}${p(g.text)}${mapLink(g.spot)?`<a class="btn ghost" target="_blank" rel="noopener noreferrer" href="${esc(mapLink(g.spot))}">在地图上看</a>`:''}`;
   if(g.type=='plan')return`${ic}<small>我们约好了</small>${h(g.title)}${g.when?`<small>${esc(g.when)}</small>`:''}${p(g.text)}`;
   return`${ic}<h2 id="ct" class="sr">祝福</h2><p class="wish">${esc(g.text)}</p>`;
 }
 function party(){if(calm())return;const c=['#ffd24d','#f2705f','#5cc4ba','#ff9db0'];const e=document.createElement('div');e.className='party';e.innerHTML=many(26,i=>`<i style="left:${rnd(i+Date.now()%97)*100}%;background:${c[i%4]};animation-delay:${rnd(i+4)*.35}s"></i>`);$('card').append(e);setTimeout(()=>e.remove(),2300)}
+// 手机定位。失败时抛出能直接给人看的话
+const whereAmI=()=>new Promise((ok,no)=>{
+  if(!navigator.geolocation)return no(new Error('这个浏览器不能定位，换 Safari 或 Chrome 打开试试'));
+  navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),
+    e=>no(new Error(e.code==1?'没有定位权限。请在手机设置里允许浏览器定位，微信里不行就用 Safari 或 Chrome 打开':'暂时定位不到，走到空旷一点的地方再试')),{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+});
 let run=0;
 // ask(answer,giveup) → {ok,gift}；solved=true 时直接看礼物
-async function play({puzzle:q,date,solved,ask,style,done}){
+async function play({puzzle:q,date,solved,ask,style,done,fake}){
   const id=++run,live=()=>id==run,card=$('card'),head=`<small class="day">${Core.short(date)}</small>`;
   const foot='<button class="btn" data-shut>收好</button>';
   const show=(g,cheer)=>{if(!live())return;card.innerHTML=head+giftHTML(g,style)+`<div class="row">${foot}</div>`;wireCode(card);dlg().scrollTop=0;if(cheer)party()};
   const err=()=>{if(live())toast('网络不太好，再试一次')};
   const open=()=>{if(!dlg().open)dlg().showModal()};
   const reveal=async(giveup)=>{try{const r=await ask('',giveup);if(!r.ok)return toast(r.error||'再试一次');done?.(r.gift.type);show(r.gift,!solved);open()}catch{err()}};
-  if(solved||q.mode=='direct')return reveal(true);
+  // 打过卡的可以重看；换了手机、没有打卡记录时要再打一次
+  if(solved&&q.mode=='checkin'&&!q.skip){try{const r=await ask('',true);if(r.ok){show(r.gift);return open()}}catch{return err()}}
+  else if(solved||q.mode=='direct')return reveal(true);
   const frame=(t,sub,body)=>{card.innerHTML=head+`<h2 id="ct" tabindex="-1" autofocus>${t}</h2><p class="tip">${sub}</p>${body}<p class="say" role="status"></p><div class="row"><button class="link" id="skip" hidden>直接看答案</button><button class="link" data-shut>先放一放</button></div>`;$('skip').onclick=()=>reveal(true);open()};
   let bad=0;
   const say=t=>{const e=card.querySelector('.say');if(e)e.textContent=t};
@@ -49,6 +59,16 @@ async function play({puzzle:q,date,solved,ask,style,done}){
     return scratch($('foil'),()=>{if(live()){done?.(r.gift.type);show(r.gift,true)}});
   }
   const hint=q.hint?`<p class="clue">提示：${esc(q.hint)}</p>`:'';
+  if(q.mode=='checkin'){
+    frame('有个地方在等你','猜猜线索说的是哪里，走到那里打卡',`<img class="ic" alt="" src="${icon('place',style)}"><p class="wish">${esc(q.hint)}</p><button class="btn" id="here">我到了，打卡</button><p class="tip gap">会用到手机定位，只用来判断你到没到，不会保存</p>${fake?'<button class="link" id="fake">试玩：假装已经到了</button>':''}`);
+    if(q.skip){$('skip').hidden=false;$('skip').textContent='去不了，直接看'}
+    const go=async a=>{const r=await ask(a);if(!live())return;if(r.ok){done?.(r.gift.type);return show(r.gift,true)}if(r.locked)return toast(r.error);
+      say(a.acc>1000?'定位太模糊了，请在手机设置里打开“精确位置”再试':`还没到，离那里${r.near}`);card.classList.remove('no-no');void card.offsetWidth;card.classList.add('no-no')};
+    $('here').onclick=async()=>{const b=$('here');b.disabled=true;say('正在定位……');let a;try{a=await whereAmI()}catch(e){if(live()){say(e.message);b.disabled=false}return}
+      try{await go(a)}catch{if(live()){say('');err()}}b.disabled=false};
+    if(fake)$('fake').onclick=()=>go(fake).catch(err);
+    return;
+  }
   if(q.mode=='code'){
     frame('一个神秘的码','扫一扫，看它会带你去哪里',`${musicCode(q.link)}${hint}<a class="btn ghost" target="_blank" rel="noopener noreferrer" href="${esc(webLink(q.link))}">扫不了？点这里打开</a><p class="tip gap">去过了再回来揭晓</p><button class="btn" id="seen">揭晓礼物</button>`);
     $('seen').onclick=()=>tryIt('');return;

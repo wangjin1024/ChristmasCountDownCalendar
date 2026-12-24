@@ -17,6 +17,22 @@ test('数独：唯一解、密码格对得上、简单和中等不用猜',()=>{
     let k=0;assert.equal(q.shown.map(x=>x!==''?x:sol[0][q.keys[k++]]).join(''),d);assert.equal(k,q.keys.length);assert.ok(d.startsWith('978')&&q.shown.slice(0,3).join('')=='978');
     assert.deepEqual(Core.sudoku(d,level,'s'+t),q);
   }});
+const spot=(o={})=>Core.clean({...sample(),days:sample().days.map((d,i)=>i==5?{type:'place',mode:'checkin',title:'鱼尾狮',spot:'1.2868, 103.8545',hint:'吐水的朋友',text:'长椅下面',...o}:d)});
+test('位置：认得经纬度和地图链接',()=>{
+  const g=s=>Core.geo(s)?.map(x=>+x.toFixed(4));
+  for(const s of['1.2868, 103.8545','1.2868，103.8545','(1.2868,103.8545)',`1°17'12.48"N 103°51'16.2"E`,'https://www.google.com/maps/place/X/@1.3,103.9,17z/data=!3m1!8m2!3d1.2868!4d103.8545','https://www.google.com/maps/@1.2868,103.8545,17z','https://maps.google.com/?q=1.2868%2C103.8545','https://maps.apple.com/?ll=1.2868,103.8545&q=X'])assert.deepEqual(g(s),[1.2868,103.8545],s);
+  assert.deepEqual(g('-33.8568, 151.2153'),[-33.8568,151.2153]);for(const s of['','鱼尾狮','99, 10','10, 190','1.28','https://maps.app.goo.gl/abc123'])assert.equal(Core.geo(s),null,s);
+  assert.throws(()=>spot({spot:'鱼尾狮'}),/位置/);assert.throws(()=>spot({hint:''}),/线索/);
+});
+test('打卡：到了才揭晓，不透露位置，不能跳过',()=>{
+  const day='2026-12-31',s=(c,a,g)=>Core.solve(c,day,5,a,g),c=spot(),q=JSON.stringify(Core.view(c,day).days[5]);
+  for(const w of['1.28','103.','鱼尾狮','长椅','place'])assert.ok(!q.includes(w),w);
+  assert.equal(s(c,{lat:1.2869,lng:103.8546,acc:10}).gift.text,'长椅下面');
+  assert.deepEqual(s(c,{lat:1.2898,lng:103.8545,acc:99999}),{ok:false,near:'不到 500 米'});
+  assert.ok(!s(c,{lat:1.2868,lng:103.8565,acc:10}).ok);assert.ok(s(spot({radius:300}),{lat:1.2868,lng:103.8565,acc:10}).ok);
+  for(const a of['',null,{},{lat:'1.2868',lng:'103.8545'},[1.2868,103.8545]])assert.deepEqual(s(c,a,true),{ok:false,near:''});
+  assert.ok(s(spot({skip:true}),'',true).ok);assert.equal(Core.solve(c,'2026-12-28',5,{lat:1.2868,lng:103.8545}).locked,true);
+});
 test('ISBN 校验',()=>{assert.equal(Core.isbn13('0156012197'),'9780156012195');assert.equal(Core.isbn13('9780156012196'),'')});
 test('时区决定今天是哪天',()=>{const n=new Date('2026-12-24T17:00:00Z');assert.equal(Core.todayIn('Asia/Singapore',n),'2026-12-25');assert.equal(Core.todayIn('America/New_York',n),'2026-12-24')});
 test('拒绝危险链接和没填完的日历',()=>{const a=sample();a.days[3].link='javascript:alert(1)';assert.throws(()=>Core.clean(a),/链接/);const b=sample();b.days[5]={};assert.throws(()=>Core.clean(b),/12月29日/)});
