@@ -123,6 +123,8 @@ $('dlg').addEventListener('click',e=>{const c=e.target.closest('[data-copy]');
   if(c){const i=$(c.dataset.copy);navigator.clipboard.writeText(i.value).then(()=>c.textContent='已复制',()=>{i.select();toast('请手动复制')})}
   if(e.target==$('dlg')&&!$('jig')&&!$('foil')||e.target.closest('[data-shut]'))$('dlg').close()});
 $('dlg').addEventListener('close',stopPlay);
+// 字体按用到的字分片下载，不挡住页面先显示
+const font=document.createElement('link');font.rel='stylesheet';font.href='fonts/xiaolai.css';document.head.append(font);
 const ro=new ResizeObserver(fit);ro.observe($('stage'));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&screen=='view'&&friend?.id)refresh().catch(()=>{})});
 async function boot(){

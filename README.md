@@ -113,6 +113,6 @@ npm test
 
 正式公开前，最好再加上访问频率限制。每本日历连同照片最多约 4 MB，照片会自动压缩。
 
-字体：剪纸风用 975 圆体，手绘风用悠哉字体（都是 SIL 开源字体许可），从 jsDelivr 按需加载。
+字体：小赖字体（SIL 开源字体许可），从 jsDelivr 按需加载。
 
 `public/vendor/qrcode.js` 来自 qrcode-generator（MIT 许可）。
