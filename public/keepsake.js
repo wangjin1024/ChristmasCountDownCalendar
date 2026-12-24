@@ -5,7 +5,7 @@ const loadImg=src=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(i
 // link: 朋友的链接，画成角落的二维码；还没生成链接时不画
 async function keepsake(c,gifts,link){
   const FONT='"Xiaolai SC","Yuanti SC","PingFang SC","Microsoft YaHei",sans-serif',SUB='#75594b';
-  const all=JSON.stringify([c,gifts.map(g=>({...g,img:''}))])+'给朋友的新年倒数日历来自礼物每一天都是你月到约定照片书音乐祝福地点真心话想听扫一扫，重新打开这本日历0123456789JANFEBMRPYULGSOCTVD年·—…';
+  const all=JSON.stringify([c,gifts.map(g=>({...g,img:''}))])+'给朋友的新年倒数日历来自礼物每一天都是你月到约定照片书音乐祝福地点真心话想听扫一扫，重新打开这本日历0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz,.\'年·—…';
   await Promise.race([document.fonts.load('30px "Xiaolai SC"',all).catch(()=>{}),new Promise(r=>setTimeout(r,8000))]);
   const{c:look,k,art}=sceneArt(c.theme,c.n),n=k.doors.length;
   const[scene,frame,cream,wax_,icons,photos,leaves]=await Promise.all([
@@ -15,7 +15,7 @@ async function keepsake(c,gifts,link){
   let cv,g;const paper=(w,h)=>{cv=document.createElement('canvas');cv.width=w;cv.height=h;g=cv.getContext('2d')},jpg=()=>cv.toDataURL('image/jpeg',.9);paper(1,1);
   const font=s=>{g.font=`${s}px ${FONT}`};
   // 折行：中文逐字断，英文按单词断，标点不放行首
-  const wrap=(t,size,max)=>{font(size);const out=[];for(const para of String(t).split('\n')){let line='';
+  const wrap=(t,size,max)=>{font(size);const out=[];for(const para of flat(t).split('\n')){let line='';
     for(let w of para.match(/[A-Za-z0-9'’\-.&]+|\s+|[^]/gu)||[]){
       if(line&&g.measureText(line+w).width>max&&!/^[，。！？；：、）》”’,.!?;:)…]$/.test(w)){out.push(line.trimEnd());line='';if(/^\s+$/.test(w))continue}
       while(g.measureText(w).width>max){let j=w.length;while(j>1&&g.measureText(w.slice(0,j)).width>max)j--;out.push(w.slice(0,j));w=w.slice(j)}
@@ -34,7 +34,7 @@ async function keepsake(c,gifts,link){
   // 落款：左边写来自谁，右下角是回到这本日历的二维码
   const home=link?qr(link,'L'):null,HOME=236;
   const sign=(W,M,y,size)=>{if(!home)return put(block([[BY,size,INK]],W-2*M),W/2,y+(size>42?-6:30),'center');
-    const b=block([[BY,size+6,INK],['扫一扫，重新打开这本日历',32,SUB,8]],W-2*M-HOME-40);put(b,M+14,y+(HOME-tall(b))/2,'left');stamp(home,W-M-HOME,y,HOME,3);g.lineWidth=5;g.strokeStyle=INK;g.strokeRect(W-M-HOME,y,HOME,HOME)};
+    const b=block([[BY,size+6,INK],[T('扫一扫，重新打开这本日历','Scan to open this calendar again'),32,SUB,8]],W-2*M-HOME-40);put(b,M+14,y+(HOME-tall(b))/2,'left');stamp(home,W-M-HOME,y,HOME,3);g.lineWidth=5;g.strokeStyle=INK;g.strokeRect(W-M-HOME,y,HOME,HOME)};
   // 小屋：窗户全开，亮着灯，里面是当天的礼物。(sx,sy) 是场景里的左上角，z 是放大倍数
   const house=(x0,y0,w0,h0,sx,sy,z,round=0)=>{
     g.save();g.beginPath();round&&g.roundRect?g.roundRect(x0,y0,w0,h0,round):g.rect(x0,y0,w0,h0);g.clip();g.translate(x0,y0);g.scale(z,z);g.translate(-sx,-sy);g.drawImage(scene,...BOX);
@@ -46,7 +46,7 @@ async function keepsake(c,gifts,link){
   const MONTH=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
   const badge=(i,x,y)=>{const d=Core.addDays(c.start,i),t=`${MONTH[+d.slice(5,7)-1]} ${+d.slice(8)}`,h=64;font(40);const w=g.measureText(t).width+44,shape=()=>{g.beginPath();g.roundRect?g.roundRect(x,y-h/2,w,h,20):g.rect(x,y-h/2,w,h)};
     g.save();shape();g.clip();g.fillStyle=look.acc;g.fill();g.drawImage(wax_,x-20,y-52,336,104);g.restore();shape();g.lineWidth=5;g.strokeStyle=INK;g.stroke();put([{text:t,size:40,color:'#fff',h:56}],x+w/2,y-28,'center')};
-  const NAME=calName(c),SPAN=`${Core.short(c.start)}到${Core.short(Core.addDays(c.start,c.n-1))}`,BY=c.from?`来自${c.from}的礼物`:'每一天都是给你的礼物';
+  const NAME=calName(c),SPAN=[c.start,Core.addDays(c.start,c.n-1)].map(d=>Core.short(d)).join(T('到',' to ')),BY=c.from?T(`来自${c.from}的礼物`,`A gift from ${c.from}`):T('每一天都是给你的礼物','Every day is a gift for you');
 
   function long(){
   const W=1080,M=48,CW=W-2*M,P=58;
@@ -61,14 +61,14 @@ async function keepsake(c,gifts,link){
     const code=d.type=='music'?qr(d.link):null,cover=im?Math.min(190/im.width,270/im.height):0,iw=cover?im.width*cover:160,ih=cover?im.height*cover:160,cq=code?190:0;
     const b=block(rows,CW-2*P-iw-40-(cq?cq+30:0)),h=Math.max(tall(b),ih,cq?cq+44:0),flip=i%2&&!cq;
     return{h:h+2*P,draw(y){const x=M+P,ix=flip?W-M-P-iw:x;y+=P;g.drawImage(cover?im:icons[i],ix,y+(h-ih)/2,iw,ih);put(b,flip?x:x+iw+40,y+(h-tall(b))/2,'left');
-      if(cq){const qx=W-M-P-cq,qy=y+(h-cq-44)/2;stamp(code,qx,qy,cq);put([{text:'扫一扫去听',size:26,color:SUB,h:40}],qx+cq/2,qy+cq+4,'center')}}};
+      if(cq){const qx=W-M-P-cq,qy=y+(h-cq-44)/2;stamp(code,qx,qy,cq);put([{text:T('扫一扫去听','Scan to listen'),size:26,color:SUB,h:40}],qx+cq/2,qy+cq+4,'center')}}};
   });
   const HEAD=1200,GAP=34,FOOT=home?HOME+56:170,H=HEAD+cards.reduce((s,x)=>s+x.h+GAP,0)+FOOT;
   // 手机浏览器的画布有上限，太长就整体缩小
   const z=Math.min(1,Math.sqrt(15e6/(W*H)),16000/H);paper(Math.floor(W*z),Math.floor(H*z));g.scale(z,z);
   g.fillStyle='#fff1d3';g.fillRect(0,0,W,H);
   house(0,0,W,HEAD,350,-40,1.2);
-  const head=block([[NAME,66,INK],[`${+c.start.slice(0,4)}年 ${SPAN}`,34,SUB,4]],820);
+  const head=block([[NAME,66,INK],[T(`${+c.start.slice(0,4)}年 ${SPAN}`,`${SPAN}, ${Core.addDays(c.start,c.n-1).slice(0,4)}`),34,SUB,4]],820);
   font(66);const bw=Math.min(980,Math.max(620,...head.map(l=>{font(l.size);return g.measureText(l.text).width}))+110);box((W-bw)/2,34,bw,tall(head)+56);put(head,W/2,58,'center');
   let y=HEAD-46;
   cards.forEach((d,i)=>{box(M,y,CW,d.h);d.draw(y);
@@ -111,18 +111,18 @@ badge(i,M-22,y+20);y+=d.h+GAP});
 }
 // 做好后弹出来，可以切换九宫格和长图；手机上能直接分享或长按保存，电脑上下载
 async function showKeepsake(c,gifts,btn,link){
-  const old=btn.textContent;btn.disabled=true;btn.textContent='正在画……';
+  btn.disabled=true;btn.textContent=T('正在画……','Drawing…');
   try{
     const art=await keepsake(c,await gifts(),link),done={};let now;
     const make=async kind=>done[kind]||={u:now=art[kind](),file:new File([await(await fetch(now)).blob()],`surprise-${c.start}-${kind}.jpg`,{type:'image/jpeg'})};
     const first=await make('grid');
-    $('card').innerHTML=`<h2 id="ct">这 ${c.n} 天，都在这里了</h2><div class="seg" role="group" aria-label="版式"><button type="button" data-kind="grid" aria-pressed="true">九宫格</button><button type="button" data-kind="long" aria-pressed="false">长图</button></div><img class="keep" alt="纪念图，包含每天的内容" src="${first.u}"><p class="tip">${link?'手机上也可以长按图片保存':'生成分享链接后，图的角落会多一个二维码，扫了能回到这本日历'}</p><div class="row stick"><button class="link" data-shut>关闭</button><button class="btn" id="keep-save">保存图片</button></div>`;
+    $('card').innerHTML=`<h2 id="ct">${T(`这 ${c.n} 天，都在这里了`,`All ${c.n} days, in one place`)}</h2><div class="seg" role="group" aria-label="${T('版式','Layout')}"><button type="button" data-kind="grid" aria-pressed="true">${T('九宫格','Grid')}</button><button type="button" data-kind="long" aria-pressed="false">${T('长图','Long')}</button></div><img class="keep" alt="${T('纪念图，包含每天的内容','Keepsake with every day\'s gift')}" src="${first.u}"><p class="tip">${link?T('手机上也可以长按图片保存','On a phone, you can also press and hold the image to save it'):T('生成分享链接后，图的角落会多一个二维码，扫了能回到这本日历','Once you create the share link, a QR code back to this calendar appears in the corner')}</p><div class="row stick"><button class="link" data-shut>${T('关闭','Close')}</button><button class="btn" id="keep-save">${T('保存图片','Save image')}</button></div>`;
     let file=first.file;const img=$('card').querySelector('.keep');
-    $('card').querySelectorAll('[data-kind]').forEach(b=>b.onclick=async()=>{try{const r=await make(b.dataset.kind);file=r.file;img.src=r.u;$('card').querySelectorAll('[data-kind]').forEach(x=>x.setAttribute('aria-pressed',x==b))}catch{toast('没画出来，再试一次')}});
+    $('card').querySelectorAll('[data-kind]').forEach(b=>b.onclick=async()=>{try{const r=await make(b.dataset.kind);file=r.file;img.src=r.u;$('card').querySelectorAll('[data-kind]').forEach(x=>x.setAttribute('aria-pressed',x==b))}catch{toast(T('没画出来，再试一次','That didn\'t work. Please try again'))}});
     $('keep-save').onclick=async()=>{
       if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]}))try{return await navigator.share({files:[file]})}catch(e){if(e.name=='AbortError')return}
       const a=document.createElement('a'),b=URL.createObjectURL(file);a.href=b;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(b),6e4)};
     dlg().showModal();dlg().scrollTop=0;
-  }catch(e){toast(e?.say||'没画出来，再试一次')}
-  btn.disabled=false;btn.textContent=old;
+  }catch(e){toast(e?.say||T('没画出来，再试一次','That didn\'t work. Please try again'))}
+  btn.disabled=false;label(btn);
 }

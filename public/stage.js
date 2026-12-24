@@ -1,9 +1,22 @@
 // 舞台：把场景画成房子，窗户是按钮。只负责显示，不管规则。
 const ICON={photo:'photo',book:'book',music:'song',bless:'thanks',plan:'moment',place:'place',truth:'truth'};
-const TYPE={photo:'照片',book:'书',music:'音乐',bless:'祝福',plan:'约定',place:'地点',truth:'真心话'};
+// 语言：index.html 开头已经选好，写在 <html lang> 上。T(中文, 英文) 取当前语言的文字
+const isEn=()=>document.documentElement.lang=='en',T=(zh,en)=>isEn()?en:zh;
+// 页面里写死的文字：英文放在 data-en（提示和读屏文字是 data-en-ph、data-en-aria）
+const label=e=>{e.dataset.zh??=e.textContent;delete e.dataset.sure;e.textContent=T(e.dataset.zh,e.dataset.en)};
+const words=[],speak=f=>{words.push(f);f()}; // 换语言时要重新生成的文字表
+function setLang(l){
+  document.documentElement.lang=l;Core.use(l);document.querySelectorAll('[data-en]').forEach(label);
+  for(const[k,a]of[['Ph','placeholder'],['Aria','aria-label']])document.querySelectorAll(`[data-en-${k.toLowerCase()}]`).forEach(e=>{e.dataset['zh'+k]??=e.getAttribute(a);e.setAttribute(a,e.dataset[T('zh','en')+k])});
+  words.forEach(f=>f());
+}
+setLang(isEn()?'en':'zh-CN');
+let TYPE;speak(()=>TYPE=T({photo:'照片',book:'书',music:'音乐',bless:'祝福',plan:'约定',place:'地点',truth:'真心话'},{photo:'Photo',book:'Book',music:'Music',bless:'Wish',plan:'Plan',place:'Place',truth:'Truth'}));
 // 下半年做的是迎接下一年，上半年就是当年
-const calName=c=>{const e=Core.addDays(c.start,c.n-1),y=+e.slice(0,4)+(+e.slice(5,7)>6);return`给${c.to||'朋友'}的${y}新年倒数日历`};
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const calName=c=>{const e=Core.addDays(c.start,c.n-1),y=+e.slice(0,4)+(+e.slice(5,7)>6);return T(`给${c.to||'朋友'}的${y}新年倒数日历`,`${y} New Year Countdown for ${c.to||'a Friend'}`)};
+// 小赖字体的弯撇号占一整格，英文单词里换成直的
+const flat=s=>String(s??'').replace(/([A-Za-z])’(?=[A-Za-z])/g,"$1'");
+const esc=s=>flat(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const $=i=>document.getElementById(i);
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const iconCache={};
@@ -33,7 +46,7 @@ function drawStage(cal,days){
   }
   days.forEach((d,i)=>{const e=$('door-'+i);if(!e)return;
     e.classList.toggle('open',!!d.icon);e.classList.toggle('can',!!d.can);e.classList.toggle('sel',!!d.sel);
-    e.querySelector('.no').textContent=+d.date.slice(8);e.setAttribute('aria-label',Core.short(d.date)+(d.icon?'，'+TYPE[d.icon]:'')+(d.label?'，'+d.label:''));
+    e.querySelector('.no').textContent=+d.date.slice(8);e.setAttribute('aria-label',Core.short(d.date)+[d.icon&&TYPE[d.icon],d.label].map(x=>x?T('，',', ')+x:'').join(''));
     const src=d.icon?icon(d.icon):'',box=e.querySelector('.in');if(box.dataset.k!=d.icon){box.dataset.k=d.icon;box.innerHTML=src?`<img alt="" src="${src}">`:''}
   });
 }
