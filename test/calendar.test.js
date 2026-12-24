@@ -98,6 +98,6 @@ test('Vercel Blob 存储：私有、不走缓存、能改能删',async()=>{
   const s=require('../store.js').blob(sdk);assert.equal(await s.load('a'),null);await s.save('a',{x:1});assert.deepEqual(await s.load('a'),{x:1});await s.save('b',{});assert.deepEqual(await s.names(),[{id:'a',at:0,size:5},{id:'b',at:0,size:5}]);await s.remove('a');assert.equal(await s.load('a'),null);
   assert.ok(seen.every(o=>o.access=='private'));assert.equal(seen[0].useCache,false);
   // 新编号走缓存，编辑时读原件；存的是压缩过的，以前没压缩的也能读
-  const id='A'.repeat(22)+'-261225',big={x:'ab1/'.repeat(5000)};seen.length=0;await s.save(id,big);assert.equal(seen[0].cacheControlMaxAge,300);assert.ok(m.get(`calendars/${id}.json`).length<2000);
+  const id='A'.repeat(22)+'-261225',big={x:'ab1/'.repeat(5000)};seen.length=0;await s.save(id,big);assert.equal(seen[0].cacheControlMaxAge,240);assert.ok(m.get(`calendars/${id}.json`).length<2000);
   assert.deepEqual(await s.load(id),big);await s.load(id,true);assert.deepEqual(seen.slice(1).map(o=>o.useCache),[true,false]);m.set('calendars/old.json','{"y":2}');assert.deepEqual(await s.load('old'),{y:2});
 });
