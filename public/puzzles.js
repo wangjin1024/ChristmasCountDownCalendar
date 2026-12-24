@@ -1,14 +1,14 @@
 // 礼物卡片和谜题。play() 打开一天：先出题，答对后显示礼物。
 const dlg=()=>$('dlg');
 const webLink=u=>{try{const x=new URL(u);return/^https?:$/.test(x.protocol)?x.href:''}catch{return''}};
-function musicCode(link){
+function musicCode(link,official){
   const u=webLink(link);if(!u)return'';
   const q=qrcode(0,'M');q.addData(u);q.make();const n=q.getModuleCount();let d='';
   for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))d+=`M${x} ${y}h1v1h-1z`;
-  const qr=`<svg class="qr" viewBox="-3 -3 ${n+6} ${n+6}" role="img" aria-label="歌曲二维码"><rect x="-3" y="-3" width="${n+6}" height="${n+6}" fill="#fff"/><path d="${d}" fill="#2b2030"/></svg>`;
-  // 正式网站上，Spotify 链接换成官方 Spotify 码；加载失败就留着二维码
+  const qr=`<svg class="qr" viewBox="-3 -3 ${n+6} ${n+6}" role="img" aria-label="二维码"><rect x="-3" y="-3" width="${n+6}" height="${n+6}" fill="#fff"/><path d="${d}" fill="#2b2030"/></svg>`;
+  // 揭晓后在正式网站上换成官方 Spotify 码；加载失败就留着二维码。谜题里不用它，因为标志会泄底
   const m=/^https:\/\/open\.spotify\.com\/(?:intl-\w+\/)?(track|album|playlist|artist|episode|show)\/(\w{22})/.exec(u);
-  return`<div class="code">${qr}${m&&window.HOSTED?`<img class="spot" alt="Spotify 码" src="https://scannables.scdn.co/uri/plain/png/ffffff/black/640/spotify:${m[1]}:${m[2]}">`:''}</div>`;
+  return`<div class="code">${qr}${official&&m&&window.HOSTED?`<img class="spot" alt="Spotify 码" src="https://scannables.scdn.co/uri/plain/png/ffffff/black/640/spotify:${m[1]}:${m[2]}">`:''}</div>`;
 }
 function wireCode(root){const i=root.querySelector('.spot');if(i){const show=()=>{if(i.naturalWidth)i.parentNode.classList.add('has')};i.complete?show():i.onload=show}}
 const listen=u=>webLink(u)?`<a class="btn ghost" target="_blank" rel="noopener noreferrer" href="${esc(webLink(u))}">去听听看</a>`:'';
@@ -16,7 +16,7 @@ function giftHTML(g,style){
   const p=t=>t?`<p>${esc(t)}</p>`:'',h=t=>t?`<h2 id="ct">${esc(t)}</h2>`:'',ic=`<img class="ic" alt="" src="${icon(g.type,style)}">`;
   if(g.type=='photo')return`<div class="pola"><img alt="${esc(g.title||'照片')}" src="${esc(g.img)}"></div>${h(g.title||'送你一张照片')}${p(g.text)}`;
   if(g.type=='book')return`${g.img?`<img class="cover" alt="封面" src="${esc(g.img)}">`:ic}${h(g.title)}${g.author?`<small>${esc(g.author)}</small>`:''}${p(g.text)}${g.isbn?`<small>ISBN ${esc(g.isbn)}</small>`:''}`;
-  if(g.type=='music')return`${g.link?musicCode(g.link):ic}${h(g.title)}${g.artist?`<small>${esc(g.artist)}</small>`:''}${p(g.text)}${listen(g.link)}`;
+  if(g.type=='music')return`${g.link?musicCode(g.link,true):ic}${h(g.title)}${g.artist?`<small>${esc(g.artist)}</small>`:''}${p(g.text)}${listen(g.link)}`;
   if(g.type=='plan')return`${ic}<small>我们约好了</small>${h(g.title)}${g.when?`<small>${esc(g.when)}</small>`:''}${p(g.text)}`;
   return`${ic}<h2 id="ct" class="sr">祝福</h2><p class="wish">${esc(g.text)}</p>`;
 }
@@ -29,37 +29,36 @@ async function play({puzzle:q,date,solved,ask,style,done}){
   const show=(g,cheer)=>{if(!live())return;card.innerHTML=head+giftHTML(g,style)+`<div class="row">${foot}</div>`;wireCode(card);dlg().scrollTop=0;if(cheer)party()};
   const err=()=>{if(live())toast('网络不太好，再试一次')};
   const open=()=>{if(!dlg().open)dlg().showModal()};
-  const reveal=async(giveup)=>{try{const r=await ask('',giveup);if(!r.ok)return toast(r.error||'再试一次');done?.();show(r.gift,!solved);open()}catch{err()}};
+  const reveal=async(giveup)=>{try{const r=await ask('',giveup);if(!r.ok)return toast(r.error||'再试一次');done?.(r.gift.type);show(r.gift,!solved);open()}catch{err()}};
   if(solved||q.mode=='direct')return reveal(true);
-  const frame=(t,sub,body)=>{card.innerHTML=head+`<h2 id="ct">${t}</h2><p class="tip">${sub}</p>${body}<p class="say" role="status"></p><div class="row"><button class="link" id="skip" hidden>直接看答案</button><button class="link" data-shut>先放一放</button></div>`;$('skip').onclick=()=>reveal(true);open()};
+  const frame=(t,sub,body)=>{card.innerHTML=head+`<h2 id="ct" tabindex="-1" autofocus>${t}</h2><p class="tip">${sub}</p>${body}<p class="say" role="status"></p><div class="row"><button class="link" id="skip" hidden>直接看答案</button><button class="link" data-shut>先放一放</button></div>`;$('skip').onclick=()=>reveal(true);open()};
   let bad=0;
   const say=t=>{const e=card.querySelector('.say');if(e)e.textContent=t};
-  const tryIt=async a=>{try{const r=await ask(a);if(!live())return;if(r.ok){done?.();show(r.gift,true);return true}if(r.locked)return toast(r.error);bad++;say(['差一点点，再想想','还不是哦，换个思路','没关系，也可以直接看答案'][Math.min(bad,3)-1]);card.classList.remove('no-no');void card.offsetWidth;card.classList.add('no-no');if(bad>=3)$('skip').hidden=false}catch{err()}return false};
+  const tryIt=async(a,won)=>{try{const r=await ask(a);if(!live())return;if(r.ok){done?.(r.gift.type);won?won(r.gift):show(r.gift,true);return true}if(r.locked)return toast(r.error);bad++;say(['有数字不对，再算算','还差一点，从第一道算式重新看看','没关系，也可以直接看答案'][Math.min(bad,3)-1]);card.classList.remove('no-no');void card.offsetWidth;card.classList.add('no-no');if(bad>=3)$('skip').hidden=false}catch{err()}return false};
   if(q.mode=='jigsaw'){
-    frame('把照片拼回来','拖动拼图块，放到对的位置会自动吸住','<div id="jig"></div>');
+    frame('拼拼看，会是什么？','拖动拼图块，放到对的位置会自动吸住','<div id="jig"></div>');
     setTimeout(()=>{if(live()&&$('skip'))$('skip').hidden=false},25000);
     return jigsaw($('jig'),q,n=>say(n),()=>tryIt('done'));
   }
-  if(q.mode=='scramble'){
-    frame('祝福被打乱了','按顺序点一点，把这句话接回来','<div id="line" class="line" aria-label="已经接好的部分"></div><div id="bits" class="bits"></div>');
-    const line=[],draw=()=>{const b=(i,on)=>`<button class="bit" data-b="${i}" data-on="${on?1:''}">${esc(q.pieces[i])}</button>`;$('line').innerHTML=line.map(i=>b(i,1)).join('');$('bits').innerHTML=q.pieces.map((_,i)=>line.includes(i)?'':b(i)).join('')};draw();
-    card.onclick=e=>{const b=e.target.closest('[data-b]');if(!b||!live())return;const i=+b.dataset.b;b.dataset.on?line.splice(line.indexOf(i),1):line.push(i);say('');draw();if(line.length==q.pieces.length)tryIt(line.map(i=>q.pieces[i]))};return;
-  }
   if(q.mode=='scratch'){
     let r;try{r=await ask('')}catch{return err()}if(!r.ok)return toast(r.error||'再试一次');
-    frame('刮开看看','用手指或鼠标刮开这层纸',`<div class="scratch"><div class="under">${giftHTML(r.gift,style).replaceAll('id="ct"','')}</div><canvas id="foil"></canvas></div>`);
+    frame('刮刮看，里面是什么？','用手指或鼠标刮开这层纸',`<div class="scratch"><div class="under" aria-hidden="true">${giftHTML(r.gift,style).replaceAll('id="ct"','')}</div><canvas id="foil"></canvas></div>`);
     $('skip').hidden=false;$('skip').textContent='全部刮开';
-    return scratch($('foil'),()=>{if(live()){done?.();show(r.gift,true)}});
+    return scratch($('foil'),()=>{if(live()){done?.(r.gift.type);show(r.gift,true)}});
   }
-  // 猜名字 / 补 ISBN / 听歌猜名
-  const isbn=q.mode=='isbn',music=q.mode=='code';
-  const clue=[q.author&&`作者：${esc(q.author)}`,q.hint&&`提示：${esc(q.hint)}`].filter(Boolean).map(t=>`<p class="clue">${t}</p>`).join('');
-  const face=isbn?`<div class="bar" aria-hidden="true">${many(46,i=>`<i style="width:${1+Math.floor(rnd(i)*4)}px"></i>`)}</div><div class="isbn">${q.head} <b>????</b></div>`:music?(q.link?musicCode(q.link)+listen(q.link):`<img class="ic" alt="" src="${icon('music',style)}">`):`<img class="ic" alt="" src="${icon('book',style)}">`;
-  frame(isbn?'这是哪本书？':music?'这是哪首歌？':'猜猜这本书',isbn?'猜出是哪本书，查到它的 ISBN，补上最后 4 位':music?(q.link?'扫码或点按钮听一听，再写下歌名':'根据提示写下歌名'):'根据线索写出书名',
-    `${face}${clue}${isbn?'':`<div class="blanks" aria-label="名字的字数">${esc(q.blanks)}</div>`}<form id="guess"><input id="answer" aria-label="答案" autocomplete="off" ${isbn?'inputmode="numeric" maxlength="4" placeholder="最后 4 位"':'maxlength="60" placeholder="写下答案"'}><button class="btn">试试</button></form>${q.tiles?`<div class="bits">${q.tiles.map(t=>`<button class="bit sq" data-t="${esc(t)}">${esc(t)}</button>`).join('')}<button class="bit" data-t="">删一个</button></div>`:''}`);
-  wireCode(card);const inp=$('answer');
-  card.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{inp.value=b.dataset.t?inp.value+b.dataset.t:[...inp.value].slice(0,-1).join('')});
-  $('guess').onsubmit=e=>{e.preventDefault();if(inp.value.trim())tryIt(inp.value)};
+  const hint=q.hint?`<p class="clue">提示：${esc(q.hint)}</p>`:'';
+  if(q.mode=='code'){
+    frame('一个神秘的码','扫一扫，看它会带你去哪里',`${musicCode(q.link)}${hint}<a class="btn ghost" target="_blank" rel="noopener noreferrer" href="${esc(webLink(q.link))}">扫不了？点这里打开</a><p class="tip gap">去过了再回来揭晓</p><button class="btn" id="seen">揭晓礼物</button>`);
+    $('seen').onclick=()=>tryIt('');return;
+  }
+  // 图案密码：每个图案填一个数字，长数字跟着亮出来，算完才发现它是 ISBN
+  const pic=i=>`<img alt="${SYMS[i][0]}" src="${symbol(i,style)}">`,used=[...new Set(q.eqs.map(e=>e[0]))];
+  frame('一串神秘的数字','每个图案代表 0 到 9 里的一个数字，从第一道算式开始推',
+    `<div class="row13">${q.row.map(i=>`<span data-s="${i}">${pic(i)}<b></b></span>`).join('')}</div>${hint}<form id="guess">${q.eqs.map(([a,op,b,n])=>`<div class="eq">${pic(a)}<i>${op}</i>${pic(b)}<i>=</i><i class="n">${n}</i><label>${pic(a)}<i>是</i><input data-v="${a}" id="v-${a}" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="${SYMS[a][0]}代表的数字"></label></div>`).join('')}<button class="btn">这串数字是……</button></form>`);
+  const val=()=>Object.fromEntries(used.map(i=>[i,$('v-'+i).value]));
+  $('guess').oninput=e=>{const t=e.target;t.value=t.value.normalize('NFKC').replace(/\D/g,'');const v=val();card.querySelectorAll('.row13 span').forEach(x=>{const n=v[x.dataset.s];x.querySelector('b').textContent=n;x.classList.toggle('on',n!=='')});say('');if(t.value!==''){const all=[...card.querySelectorAll('[data-v]')],nx=all[all.indexOf(t)+1];if(nx&&nx.value==='')nx.focus()}};
+  $('guess').onsubmit=e=>{e.preventDefault();const v=val();if(used.some(i=>v[i]===''))return say('还有图案没算出来');
+    tryIt(q.row.map(i=>v[i]).join(''),g=>{card.innerHTML=head+`<h2 id="ct">算对了！</h2><div class="isbn">${esc(g.isbn)}</div><p>这串数字，好像印在什么东西的背面……<br>可以先去搜搜看，也可以直接揭晓。</p><button class="btn" id="aha">原来是 ISBN，揭晓</button><div class="row"><button class="link" data-shut>先放一放</button></div>`;$('aha').onclick=()=>show(g,true);$('aha').focus()})};
 }
 function stopPlay(){run++;$('card').onclick=null;$('card').innerHTML=''}
 

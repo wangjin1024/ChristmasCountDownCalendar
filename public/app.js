@@ -3,7 +3,7 @@
 const HOST=!!window.HOSTED,path=location.pathname,KEY='cal-draft-v2';
 const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',today=()=>Core.todayIn(cal?.tz||tz);
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
-const MODE={direct:['直接看','打开窗就能看到'],jigsaw:['拼图','照片切成拼图块，拼好才看得到'],title:['猜书名','看线索写出书名'],isbn:['补 ISBN','猜出是哪本书，补上 ISBN 最后 4 位'],code:['听歌猜名','扫音乐码听一听，写出歌名'],scramble:['打乱的祝福','把打乱的句子按顺序接回来'],scratch:['刮刮卡','刮开一层纸才看得到']};
+const MODE={direct:['直接看','打开窗就能看到'],jigsaw:['拼图','切成拼图块，拼好才知道是什么'],cipher:['图案密码','朋友算出一串数字，最后发现是 ISBN'],code:['神秘的码','朋友扫了才知道是一首歌'],scratch:['刮刮卡','刮开一层纸，才知道写了什么']};
 let cal=null,sel=0,editKey='',screen='make',friend=null;
 const blank=()=>({to:'',from:'',style:'paper',theme:'summer',n:8,start:Core.todayIn(tz),tz,days:Array.from({length:8},()=>({}))});
 async function api(p,method='GET',body){const r=await fetch(p,{method,headers:body?{'Content-Type':'application/json'}:{},body:body&&JSON.stringify(body)}),o=await r.json();if(!r.ok&&!o.locked)throw new Error(o.error||'出错了');return o}
@@ -17,11 +17,11 @@ async function sample(){
   const c={...blank(),to:'小鱼',from:'阿橘'};
   const[a,b]=await Promise.all([snap('book','summer',[575,738,158]),snap('paper','winter',[890,735,190])]);
   c.days=[{type:'photo',mode:'jigsaw',size:3,img:a,title:'海边的小水獭',text:'它拿着冰淇淋，比我们还会过夏天。'},
-   {type:'music',mode:'code',title:'遇见',artist:'孙燕姿',link:'https://open.spotify.com/search/%E5%AD%99%E7%87%95%E5%A7%BF%20%E9%81%87%E8%A7%81',hint:'歌手是新加坡人，歌名两个字',text:'适合戴上耳机，傍晚在海边慢慢走。'},
-   {type:'book',mode:'title',title:'《姆明谷的冬天》',author:'托芙·扬松',hint:'一只白白胖胖的小精灵，第一次在冬天醒来',text:'一个人醒在冬天里，也能交到新朋友。'},
-   {type:'bless',mode:'scramble',text:'愿你新的一年，有人陪你吃饭，有歌陪你走路，有好梦陪你睡觉。'},
+   {type:'music',mode:'code',title:'遇见',artist:'孙燕姿',link:'https://open.spotify.com/search/%E5%AD%99%E7%87%95%E5%A7%BF%20%E9%81%87%E8%A7%81',hint:'记得把声音打开',text:'适合戴上耳机，傍晚在海边慢慢走。'},
+   {type:'book',mode:'cipher',title:'The Little Prince',author:'Antoine de Saint-Exupéry',isbn:'9780156012195',hint:'不着急，从第一行慢慢算',text:'这是英文版，睡前读几页刚刚好。'},
+   {type:'bless',mode:'scratch',text:'愿你新的一年，有人陪你吃饭，有歌陪你走路，有好梦陪你睡觉。'},
    {type:'plan',mode:'scratch',title:'一起去看一次日出',when:'明年春天',text:'我负责闹钟，你负责早餐。'},
-   {type:'book',mode:'isbn',title:'The Little Prince',author:'Antoine de Saint-Exupéry',isbn:'9780156012195',hint:'他住在一颗很小的星球上，有一朵玫瑰',text:'这是英文版，睡前读几页刚刚好。'},
+   {type:'plan',mode:'direct',title:'每个月见一次面',when:'明年',text:'不许说下次一定。'},
    {type:'photo',mode:'direct',size:3,img:b,title:'门口的雪人',text:'以后找个下雪的地方，我们也堆一个。'},
    {type:'bless',mode:'direct',text:'今年最后一扇窗也打开了。谢谢你陪我走到这里，明年也请多多关照。'}];
   return c;
@@ -42,8 +42,8 @@ function editor(){
   const photo=l=>`<div class="up">${d.img?`<img alt="已上传" src="${esc(d.img)}">`:''}<label class="btn ghost" for="d-img">${d.img?'换一张':l}<input type="file" id="d-img" accept="image/*"></label></div>`;
   const forms={
     photo:()=>photo('上传照片')+f('title','照片的名字','例如：海边那天')+f('text','想说的话','背后的故事',{area:1}),
-    book:()=>f('title','书名','例如：小王子')+f('author','作者','会作为线索给朋友看')+f('isbn','ISBN（选“补 ISBN”时要填）','书背面条码下的 13 位数字',{at:'inputmode="numeric"'})+f('hint','线索','一句提示，别写出书名')+f('text','推荐理由','为什么想送给 TA',{area:1})+photo('上传封面（可选）'),
-    music:()=>f('title','歌名','例如：遇见')+f('artist','歌手','猜出来后才会显示')+f('link','歌曲链接','粘贴 Spotify 或其他音乐链接',{at:'type="url" inputmode="url"'})+f('hint','线索','一句提示，别写出歌名')+f('text','想说的话','为什么是这首歌',{area:1}),
+    book:()=>f('title','书名','例如：小王子')+f('author','作者','解开后才会显示')+f('isbn','ISBN（图案密码的谜底）','书背面条码下的 13 位数字',{at:'inputmode="numeric"'})+f('hint','小提示（可选）','别说破这是一本书')+f('text','推荐理由','为什么想送给 TA',{area:1})+photo('上传封面（可选）'),
+    music:()=>f('title','歌名','例如：遇见')+f('artist','歌手','解开后才会显示')+f('link','歌曲链接（会变成神秘的码）','粘贴 Spotify 或其他音乐链接',{at:'type="url" inputmode="url"'})+f('hint','小提示（可选）','别说破这是一首歌')+f('text','想说的话','为什么是这首歌',{area:1}),
     bless:()=>f('text','写一段祝福','愿你……',{area:1}),
     plan:()=>f('title','约定或愿望','例如：一起去看日出')+f('when','什么时候','例如：明年春天')+f('text','想说的话','我负责闹钟，你负责早餐',{area:1})};
   const s=cal.style;
@@ -99,17 +99,17 @@ async function send(b){
 /* ---------- 收礼物 ---------- */
 // src: {view(), solve(day,answer,giveup), id, now?}
 async function openAs(src){
-  friend=src;src.done=new Set(src.id?store.get('opened-'+src.id)||[]:[]);screen='view';document.body.classList.add('view');$('panel').hidden=true;await refresh();fit();
+  friend=src;src.done=new Map(src.id?Object.entries(store.get('opened-'+src.id)||{}):[]);screen='view';document.body.classList.add('view');$('panel').hidden=true;await refresh();fit();
 }
 async function refresh(){const v=friend.v=await friend.view();title(v);friendStage()}
-function friendStage(){const v=friend.v;drawStage(v,v.days.map((d,i)=>{const got=friend.done.has(d.date)&&d.open&&d.puzzle;return{date:d.date,icon:got?d.puzzle.type:'',can:d.open&&!got,label:got?'已打开':d.open?'可以打开':'还没到日子'}}))}
+function friendStage(){const v=friend.v;drawStage(v,v.days.map((d,i)=>{const got=friend.done.has(d.date)&&d.open&&d.puzzle;return{date:d.date,icon:got?friend.done.get(d.date):'',can:d.open&&!got,label:got?'已打开':d.open?'可以打开':'还没到日子'}}))}
 async function tap(i,el){
   if(!friend.v.days[i].open)try{await refresh()}catch{}
   const d=friend.v.days[i];
   if(!d.open){el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');return toast(`${Core.short(d.date)}才能打开，还有 ${d.wait} 天`)}
   if(!d.puzzle)return toast('这一天还没填好');
   const me=friend,solved=me.done.has(d.date);
-  play({puzzle:d.puzzle,date:d.date,solved,style:me.v.style,ask:(a,g)=>me.solve(i,a,g),done(){if(!me.done.has(d.date)){me.done.add(d.date);if(me.id)store.set('opened-'+me.id,[...me.done]);if(friend==me)friendStage()}}});
+  play({puzzle:d.puzzle,date:d.date,solved,style:me.v.style,ask:(a,g)=>me.solve(i,a,g),done(type){if(!me.done.has(d.date)&&TYPE[type]){me.done.set(d.date,type);if(me.id)store.set('opened-'+me.id,Object.fromEntries(me.done));if(friend==me)friendStage()}}});
 }
 function preview(){
   const c={...cal,to:cal.to||'朋友',days:cal.days.slice(0,cal.n)};let now=today();if(Core.diff(now,c.start)<0||Core.diff(now,Core.addDays(c.start,c.n-1))>0)now=c.start;
@@ -131,7 +131,7 @@ async function boot(){
     if(m&&m[1]=='c'){const id=m[2],u='/api/c/'+id;return await openAs({id,view:()=>api(u),solve:(day,answer,giveup)=>api(u+'/solve','POST',{day,answer,giveup})})}
     if(m){editKey=m[2];cal=(await api('/api/edit/'+editKey)).cal;cal.days=Array.from({length:8},(_,i)=>cal.days[i]||{});return make()}
   }catch(e){$('title').textContent='打不开这本日历';$('sub').textContent=e.message;$('panel').hidden=true;document.body.classList.add('view');drawStage({style:'paper',theme:'winter',n:7},[]);return fit()}
-  const d=store.get(KEY);cal=d&&Core.isDate(d.start)&&Core.goodTz(d.tz)&&d.days?.length==8?{...blank(),...d}:HOST?blank():await sample();make();
+  const d=store.get(KEY);cal=d&&Core.isDate(d.start)&&Core.goodTz(d.tz)&&d.days?.length==8?{...blank(),...d,days:d.days.map(Core.cleanDay)}:HOST?blank():await sample();make();
 }
 boot();
 }
