@@ -109,7 +109,7 @@ function basics(){
   if(sel>=cal.n)sel=0;
 }
 function make(){
-  screen='make';document.body.classList.remove('view');$('panel').hidden=false;$('sim').hidden=$('keep').hidden=true;basics();show();fit();$('quick').hidden=!!editKey||quick();
+  screen='make';document.body.classList.remove('view');$('panel').hidden=false;$('sim').hidden=$('keep').hidden=$('own').hidden=true;basics();show();fit();$('quick').hidden=!!editKey||quick();
   $('send').textContent=editKey?'保存修改':'生成分享链接';$('remove').hidden=!editKey;$('demo').hidden=$('clear').hidden=!!editKey;
 }
 async function shrink(file){
@@ -144,7 +144,7 @@ $('panel').addEventListener('click',async e=>{const b=e.target.closest('button')
   if(b.id=='mine'){b.disabled=true;b.textContent='正在定位……';try{const p=await whereAmI();d.spot=`${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;if(cal.days[sel]==d){setSpot([p.lat,p.lng]);showSpot(d.spot,true)}else save();if(p.acc>200)toast('定位不太准，请在地图上核对一下')}catch(e){toast(e.message)}b.disabled=false;b.textContent='用我现在的位置';return}
   if(b.id=='try'){const c={...cal,days:cal.days.slice(0,cal.n)},i=sel,date=dates()[i];return play({puzzle:Core.view(c,date,'try').days[i].puzzle,date,fake:fakeAt(d),ask:async(a,g)=>Core.solve(c,date,i,a,g)})}
   if(b.id=='preview')return preview();
-  if(b.id=='keep-try'){const days=cal.days.slice(0,cal.n);if(days.some(d=>Core.missing(d)))return toast('把每一天都填好，就能看纪念图了');return showKeepsake(cal,async()=>days,b)}
+  if(b.id=='keep-try'){const days=cal.days.slice(0,cal.n);if(days.some(d=>Core.missing(d)))return toast('把每一天都填好，就能看纪念图了');return showKeepsake(cal,async()=>days,b,editKey&&backLink(editKey.split('.')[0]))}
   if(b.id=='demo'||b.id=='clear'){if(cal.days.some(d=>d.type)&&x.sure!='1'){x.sure='1';const old=b.textContent;b.textContent='会盖掉现在的内容，再点一次';setTimeout(()=>{x.sure='';b.textContent=old},3500);return}cal=b.id=='demo'?await sample():blank();kept={};sel=0;save();make();return}
   if(b.id=='remove'){if(x.sure!='1'){x.sure='1';b.textContent='删掉就找不回来了，再点一次';return}try{await api('/api/edit/'+editKey,'DELETE');location.href='/'}catch(e){toast(e.message)}return}
   if(b.id=='send')return send(b);
@@ -163,12 +163,14 @@ async function send(b){
 // 制作的人不在现场，试玩时可以假装到了
 const fakeAt=d=>{const p=d.mode=='checkin'&&Core.geo(d.spot);return p?{lat:p[0],lng:p[1],acc:0}:null};
 /* ---------- 收礼物 ---------- */
+// 纪念图二维码的链接：#keep 表示扫开后直接看纪念图
+const backLink=id=>location.origin+'/c/'+id+'#keep';
 // src: {view(), solve(day,answer,giveup), id, now?}
 async function openAs(src){
   friend=src;src.done=new Map(src.id?Object.entries(store.get('opened-'+src.id)||{}):[]);screen='view';document.body.classList.add('view');$('panel').hidden=true;await refresh();fit();
 }
 async function refresh(){const v=friend.v=await friend.view();title(v);friendStage()}
-function friendStage(){const v=friend.v;$('keep').hidden=!v.days.every(d=>d.open&&d.puzzle&&friend.done.has(d.date));drawStage(v,v.days.map((d,i)=>{const got=friend.done.has(d.date)&&d.open&&d.puzzle;return{date:d.date,icon:got?friend.done.get(d.date):'',can:d.open&&!got,label:got?'已打开':d.open?'可以打开':'还没到日子'}}))}
+function friendStage(){const v=friend.v;$('own').hidden=!friend.id;$('keep').hidden=!v.days.every(d=>d.open&&d.puzzle&&(friend.scan||friend.done.has(d.date)));drawStage(v,v.days.map((d,i)=>{const got=friend.done.has(d.date)&&d.open&&d.puzzle;return{date:d.date,icon:got?friend.done.get(d.date):'',can:d.open&&!got,label:got?'已打开':d.open?'可以打开':'还没到日子'}}))}
 async function askDay(me,i,a,g){
   const d=me.v.days[i];
   // 打卡成功的位置只记在朋友自己的手机上，用来重看
@@ -176,7 +178,9 @@ async function askDay(me,i,a,g){
 }
 // 重新取一遍每天的礼物，画纪念图用
 async function collect(me){
-  const out=[];for(let i=0;i<me.v.n;i++){const r=await askDay(me,i,'',true);if(!r.ok)throw{say:`${Core.short(me.v.days[i].date)}那天要重新打一次卡，才能画进来`};out.push(r.gift)}return out;
+  const out=[];for(let i=0;i<me.v.n;i++){const r=await askDay(me,i,'',true);if(!r.ok&&me.done.has(me.v.days[i].date))throw{say:`${Core.short(me.v.days[i].date)}那天要重新打一次卡，才能画进来`};
+    // 扫码的人没到过现场，不透露地点
+    out.push(r.ok?r.gift:{type:'place',title:'秘密地点',text:'到现场打过卡才能看到'})}return out;
 }
 async function tap(i,el){
   if(!friend.v.days[i].open)try{await refresh()}catch{}
@@ -198,7 +202,7 @@ $('dlg').addEventListener('click',e=>{const c=e.target.closest('[data-copy]');
   if(c){const i=$(c.dataset.copy);navigator.clipboard.writeText(i.value).then(()=>c.textContent='已复制',()=>{i.select();toast('请手动复制')})}
   if(e.target==$('dlg')&&!$('jig')&&!$('foil')||e.target.closest('[data-shut]'))$('dlg').close()});
 $('dlg').addEventListener('close',stopPlay);
-$('keep').onclick=()=>{const me=friend;showKeepsake(me.v,()=>collect(me),$('keep'))};
+$('keep').onclick=()=>{const me=friend;showKeepsake(me.v,()=>collect(me),$('keep'),me.id&&backLink(me.id))};
 // 字体按用到的字分片下载，不挡住页面先显示
 const font=document.createElement('link');font.rel='stylesheet';font.href='fonts/xiaolai.css';document.head.append(font);
 const ro=new ResizeObserver(fit);ro.observe($('stage'));
@@ -206,7 +210,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&screen=='
 async function boot(){
   const m=HOST&&/^\/(c|e)\/([\w.-]+)$/.exec(path);
   try{
-    if(m&&m[1]=='c'){const id=m[2],u='/api/c/'+id;return await openAs({id,view:()=>api(u),solve:(day,answer,giveup)=>api(u+'/solve','POST',{day,answer,giveup})})}
+    if(m&&m[1]=='c'){const id=m[2],u='/api/c/'+id;await openAs({id,scan:location.hash=='#keep',view:()=>api(u),solve:(day,answer,giveup)=>api(u+'/solve','POST',{day,answer,giveup})});if(friend.scan&&!$('keep').hidden)$('keep').click();return}
     if(m){editKey=m[2];cal=(await api('/api/edit/'+editKey)).cal;cal.days=Array.from({length:8},(_,i)=>cal.days[i]||{});return make()}
   }catch(e){$('title').textContent='打不开这本日历';$('sub').textContent=e.message;$('panel').hidden=true;document.body.classList.add('view');drawStage({theme:'winter',n:7},[]);return fit()}
   const d=store.get(KEY);cal=d&&Core.isDate(d.start)&&Core.goodTz(d.tz)&&d.days?.length==8?{...blank(),...d,days:d.days.map(Core.cleanDay)}:HOST?{...blank(),n:7,days:presets(),quick:0}:await sample();if(!(Number.isInteger(cal.quick)&&cal.quick>=0&&cal.quick<9))delete cal.quick;else sel=Math.max(0,Math.min(6,cal.quick-1));make();

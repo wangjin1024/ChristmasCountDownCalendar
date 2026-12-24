@@ -2,9 +2,10 @@
 const loadImg=src=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=src});
 // c: 日历的名字、主题、日期；gifts: 每天揭晓后的礼物。
 // 图片和字体只准备一次，返回 {long(), grid()}，各画出一张 JPEG 的 data URL
-async function keepsake(c,gifts){
+// link: 朋友的链接，画成角落的二维码；还没生成链接时不画
+async function keepsake(c,gifts,link){
   const FONT='"Xiaolai SC","Yuanti SC","PingFang SC","Microsoft YaHei",sans-serif',SUB='#75594b';
-  const all=JSON.stringify([c,gifts.map(g=>({...g,img:''}))])+'给朋友的新年倒数日历来自礼物每一天都是你月到约定照片书音乐祝福地点真心话想听扫一扫0123456789JANFEBMRPYULGSOCTVD年·—…';
+  const all=JSON.stringify([c,gifts.map(g=>({...g,img:''}))])+'给朋友的新年倒数日历来自礼物每一天都是你月到约定照片书音乐祝福地点真心话想听扫一扫，重新打开这本日历0123456789JANFEBMRPYULGSOCTVD年·—…';
   await Promise.race([document.fonts.load('30px "Xiaolai SC"',all).catch(()=>{}),new Promise(r=>setTimeout(r,8000))]);
   const{c:look,k,art}=sceneArt(c.theme,c.n),n=k.doors.length;
   const[scene,frame,cream,wax_,icons,photos,leaves]=await Promise.all([
@@ -27,7 +28,13 @@ async function keepsake(c,gifts){
   const fill=(x,y,w,h)=>{g.save();g.beginPath();g.roundRect?g.roundRect(x+9,y+9,w-18,h-18,24):g.rect(x+9,y+9,w-18,h-18);g.fillStyle='#fffaf0';g.fill();g.clip();for(let yy=y;yy<y+h;yy+=325)g.drawImage(cream,x,yy,w,325);g.restore()};
   const edge=(x,y,w,h)=>{const s=frame.width,q=s/4,e=56,X=[x,x+e,x+w-e],Y=[y,y+e,y+h-e],DW=[e,w-2*e,e],DH=[e,h-2*e,e],SX=[0,q,s-q],SW=[q,s-2*q,q];
     for(let a=0;a<3;a++)for(let b=0;b<3;b++)if(a!=1||b!=1)g.drawImage(frame,SX[a],SX[b],SW[a],SW[b],X[a],Y[b],DW[a],DH[b])};
-  const qr=link=>{const u=webLink(link);if(!u)return null;try{const q=qrcode(0,'M');q.addData(u);q.make();return q}catch{return null}};
+  const qr=(link,level='M')=>{const u=webLink(link);if(!u)return null;try{const q=qrcode(0,level);q.addData(u);q.make();return q}catch{return null}};
+  // 二维码，四周留白
+  const stamp=(code,x,y,s,quiet=2)=>{const m=code.getModuleCount(),u=s/(m+quiet*2);g.fillStyle='#fff';g.fillRect(x,y,s,s);g.fillStyle='#2b2030';for(let r=0;r<m;r++)for(let q=0;q<m;q++)if(code.isDark(r,q))g.fillRect(x+(q+quiet)*u,y+(r+quiet)*u,u+.4,u+.4)};
+  // 落款：左边写来自谁，右下角是回到这本日历的二维码
+  const home=link?qr(link,'L'):null,HOME=236;
+  const sign=(W,M,y,size)=>{if(!home)return put(block([[BY,size,INK]],W-2*M),W/2,y+(size>42?-6:30),'center');
+    const b=block([[BY,size+6,INK],['扫一扫，重新打开这本日历',32,SUB,8]],W-2*M-HOME-40);put(b,M+14,y+(HOME-tall(b))/2,'left');stamp(home,W-M-HOME,y,HOME,3);g.lineWidth=5;g.strokeStyle=INK;g.strokeRect(W-M-HOME,y,HOME,HOME)};
   // 小屋：窗户全开，亮着灯，里面是当天的礼物。(sx,sy) 是场景里的左上角，z 是放大倍数
   const house=(x0,y0,w0,h0,sx,sy,z,round=0)=>{
     g.save();g.beginPath();round&&g.roundRect?g.roundRect(x0,y0,w0,h0,round):g.rect(x0,y0,w0,h0);g.clip();g.translate(x0,y0);g.scale(z,z);g.translate(-sx,-sy);g.drawImage(scene,...BOX);
@@ -54,9 +61,9 @@ async function keepsake(c,gifts){
     const code=d.type=='music'?qr(d.link):null,cover=im?Math.min(190/im.width,270/im.height):0,iw=cover?im.width*cover:160,ih=cover?im.height*cover:160,cq=code?190:0;
     const b=block(rows,CW-2*P-iw-40-(cq?cq+30:0)),h=Math.max(tall(b),ih,cq?cq+44:0),flip=i%2&&!cq;
     return{h:h+2*P,draw(y){const x=M+P,ix=flip?W-M-P-iw:x;y+=P;g.drawImage(cover?im:icons[i],ix,y+(h-ih)/2,iw,ih);put(b,flip?x:x+iw+40,y+(h-tall(b))/2,'left');
-      if(cq){const m=code.getModuleCount(),u=cq/(m+4),qx=W-M-P-cq,qy=y+(h-cq-44)/2;g.fillStyle='#fff';g.fillRect(qx,qy,cq,cq);g.fillStyle='#2b2030';for(let r=0;r<m;r++)for(let q=0;q<m;q++)if(code.isDark(r,q))g.fillRect(qx+(q+2)*u,qy+(r+2)*u,u+.4,u+.4);put([{text:'扫一扫去听',size:26,color:SUB,h:40}],qx+cq/2,qy+cq+4,'center')}}};
+      if(cq){const qx=W-M-P-cq,qy=y+(h-cq-44)/2;stamp(code,qx,qy,cq);put([{text:'扫一扫去听',size:26,color:SUB,h:40}],qx+cq/2,qy+cq+4,'center')}}};
   });
-  const HEAD=1200,GAP=34,FOOT=170,H=HEAD+cards.reduce((s,x)=>s+x.h+GAP,0)+FOOT;
+  const HEAD=1200,GAP=34,FOOT=home?HOME+56:170,H=HEAD+cards.reduce((s,x)=>s+x.h+GAP,0)+FOOT;
   // 手机浏览器的画布有上限，太长就整体缩小
   const z=Math.min(1,Math.sqrt(15e6/(W*H)),16000/H);paper(Math.floor(W*z),Math.floor(H*z));g.scale(z,z);
   g.fillStyle='#fff1d3';g.fillRect(0,0,W,H);
@@ -66,7 +73,7 @@ async function keepsake(c,gifts){
   let y=HEAD-46;
   cards.forEach((d,i)=>{box(M,y,CW,d.h);d.draw(y);
 badge(i,M-22,y+20);y+=d.h+GAP});
-  put(block([[BY,40,INK]],CW),W/2,y+30,'center');
+  sign(W,M,y,40);
   return jpg();
   }
 
@@ -79,7 +86,7 @@ badge(i,M-22,y+20);y+=d.h+GAP});
       while(b.length>1&&tall(b)>h)b.pop();const l=b[b.length-1];font(l.size);while(l.text&&g.measureText(l.text+'…').width>w)l.text=l.text.slice(0,-1);l.text+='…';return b};
     // 每段都收窄到行数不变的最小宽度，免得最后一行只剩一个字
     const even=(rows,w)=>rows.filter(r=>r[0]).flatMap(r=>{let b=block([r],w);const n=b.length;if(n>1)for(let x=w-10;x>w*.55;x-=10){const t=block([r],x);if(t.length>n)break;b=t}return b});
-    const FOOT=92;paper(S,S+FOOT);g.fillStyle='#fff1d3';g.fillRect(0,0,S,S+FOOT);
+    const FOOT=home?HOME+34:92;paper(S,S+FOOT);g.fillStyle='#fff1d3';g.fillRect(0,0,S,S+FOOT);
     cells.forEach(([x,y,w],i)=>{
       const d=gifts[i],im=photos[i],cx=x+w/2,pic=im&&d.type!='book';box(x,y,w,C);
       if(pic){
@@ -97,19 +104,19 @@ badge(i,M-22,y+20);y+=d.h+GAP});
     const x=at(1),y=at(1);house(x+9,y+9,C-18,C-18,370,28,(C-18)/860,26);edge(x,y,C,C);
     const t=fit([[NAME,38,INK],[SPAN,26,SUB,1]],C-120,100),tw=Math.max(...t.map(l=>{font(l.size);return g.measureText(l.text).width}))+52;
     g.beginPath();g.roundRect?g.roundRect(x+(C-tw)/2,y+26,tw,tall(t)+18,18):g.rect(x+(C-tw)/2,y+26,tw,tall(t)+18);g.fillStyle='#fffaf0';g.fill();g.lineWidth=4;g.strokeStyle=INK;g.stroke();put(t,x+C/2,y+34,'center');
-    put(fit([[BY,46,INK]],S-2*M,80),S/2,S-14,'center');
+    sign(S,M,S-8,46);
     return jpg();
   }
   return{long,grid};
 }
 // 做好后弹出来，可以切换九宫格和长图；手机上能直接分享或长按保存，电脑上下载
-async function showKeepsake(c,gifts,btn){
+async function showKeepsake(c,gifts,btn,link){
   const old=btn.textContent;btn.disabled=true;btn.textContent='正在画……';
   try{
-    const art=await keepsake(c,await gifts()),done={};let now;
+    const art=await keepsake(c,await gifts(),link),done={};let now;
     const make=async kind=>done[kind]||={u:now=art[kind](),file:new File([await(await fetch(now)).blob()],`surprise-${c.start}-${kind}.jpg`,{type:'image/jpeg'})};
     const first=await make('grid');
-    $('card').innerHTML=`<h2 id="ct">这 ${c.n} 天，都在这里了</h2><div class="seg" role="group" aria-label="版式"><button type="button" data-kind="grid" aria-pressed="true">九宫格</button><button type="button" data-kind="long" aria-pressed="false">长图</button></div><img class="keep" alt="纪念图，包含每天的内容" src="${first.u}"><p class="tip">手机上也可以长按图片保存</p><div class="row stick"><button class="link" data-shut>关闭</button><button class="btn" id="keep-save">保存图片</button></div>`;
+    $('card').innerHTML=`<h2 id="ct">这 ${c.n} 天，都在这里了</h2><div class="seg" role="group" aria-label="版式"><button type="button" data-kind="grid" aria-pressed="true">九宫格</button><button type="button" data-kind="long" aria-pressed="false">长图</button></div><img class="keep" alt="纪念图，包含每天的内容" src="${first.u}"><p class="tip">${link?'手机上也可以长按图片保存':'生成分享链接后，图的角落会多一个二维码，扫了能回到这本日历'}</p><div class="row stick"><button class="link" data-shut>关闭</button><button class="btn" id="keep-save">保存图片</button></div>`;
     let file=first.file;const img=$('card').querySelector('.keep');
     $('card').querySelectorAll('[data-kind]').forEach(b=>b.onclick=async()=>{try{const r=await make(b.dataset.kind);file=r.file;img.src=r.u;$('card').querySelectorAll('[data-kind]').forEach(x=>x.setAttribute('aria-pressed',x==b))}catch{toast('没画出来，再试一次')}});
     $('keep-save').onclick=async()=>{

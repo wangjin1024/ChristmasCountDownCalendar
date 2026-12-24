@@ -134,5 +134,5 @@ input[type=date]::-webkit-date-and-time-value{margin:0;text-align:start}
 
 /* 纪念图 */
 #card .seg{margin:4px 0 12px}#card .keep+.tip{margin:10px 0 0}
-#keep{position:absolute;z-index:3;left:50%;bottom:16px;transform:translateX(-50%);white-space:nowrap;box-shadow:0 5px 12px #0005}#keep:has(+#sim:not([hidden])){bottom:78px}
+#foot{position:absolute;z-index:3;left:0;right:0;bottom:16px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;pointer-events:none}#foot>*{pointer-events:auto;white-space:nowrap;box-shadow:0 5px 12px #0005}#foot:has(+#sim:not([hidden])){bottom:78px}@media(max-width:480px){#foot .btn{padding-inline:12px}}
 .keep{display:block;width:100%;border-radius:8px;box-shadow:0 2px 8px #0004}.stick{position:sticky;bottom:-20px;margin:10px -4px -6px;padding:10px 0 14px;background:#fffaf0}
