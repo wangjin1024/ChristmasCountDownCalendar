@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>惊喜倒数日历</title>
+<meta name="claude:search" content="A Chinese maker for a personal 7 or 8 day countdown calendar, like an advent calendar. Choose a crayon or papercut house in winter or Singapore summer, fill each dated window with a photo, book, song, blessing or promise, and turn it into a jigsaw, guessing game or scratch card. Preview any date as the friend would see it.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Serif+SC:wght@500&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="paper">
+<main>
+<section id="stage"><header><div><h1 id="title">惊喜日历</h1><p id="sub">正在搭小屋……</p></div></header><div id="world"></div><div id="air" aria-hidden="true"></div>
+<div id="sim" hidden><span>假装今天是</span><button id="prev" aria-label="前一天">‹</button><b id="sim-day" aria-live="polite"></b><button id="next" aria-label="后一天">›</button><button id="back">回去编辑</button></div></section>
+<section id="panel" hidden>
+<div class="pair"><label class="f" for="to"><span>送给谁</span><input id="to" maxlength="16" placeholder="朋友的名字" autocomplete="off"></label><label class="f" for="from"><span>你的名字</span><input id="from" maxlength="16" placeholder="可以不写" autocomplete="off"></label></div>
+<div class="pair"><fieldset aria-label="风格"><label><input type="radio" name="style" id="s-book" value="book">手绘</label><label><input type="radio" name="style" id="s-paper" value="paper">剪纸</label></fieldset>
+<fieldset aria-label="主题"><label><input type="radio" name="theme" id="t-winter" value="winter">冬季小屋</label><label><input type="radio" name="theme" id="t-summer" value="summer">新加坡夏天</label></fieldset></div>
+<div class="pair"><fieldset aria-label="天数"><label><input type="radio" name="n" id="n-7" value="7">7 天</label><label><input type="radio" name="n" id="n-8" value="8">8 天</label></fieldset><label class="f" for="start"><span>第一扇窗的日期</span><input type="date" id="start"></label></div>
+<div id="strip" role="group" aria-label="选择日期"></div>
+<div id="editor"></div>
+<div id="bar"><span id="left" role="status"></span><button class="btn ghost" id="preview">预览</button><button class="btn" id="send">生成分享链接</button></div>
+<div class="row small"><button class="link" id="demo">填入示例</button><button class="link" id="clear">清空重来</button><button class="link" id="remove" hidden>删除这本日历</button></div>
+</section></main>
+<div id="toast" role="status"></div>
+<dialog id="dlg" aria-labelledby="ct"><div class="card" id="card"></div></dialog>
+<script src="vendor/qrcode.js"></script><script src="core.js"></script><script src="scene.js"></script><script src="stage.js"></script><script src="puzzles.js"></script><script src="app.js"></script>
+</body></html>

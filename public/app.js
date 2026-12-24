@@ -1,0 +1,137 @@
+// 页面流程：制作（/ 和 /e/钥匙）与收礼物（/c/编号）。
+{
+const HOST=!!window.HOSTED,path=location.pathname,KEY='cal-draft-v2';
+const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',today=()=>Core.todayIn(cal?.tz||tz);
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
+const MODE={direct:['直接看','打开窗就能看到'],jigsaw:['拼图','照片切成拼图块，拼好才看得到'],title:['猜书名','看线索写出书名'],isbn:['补 ISBN','猜出是哪本书，补上 ISBN 最后 4 位'],code:['听歌猜名','扫音乐码听一听，写出歌名'],scramble:['打乱的祝福','把打乱的句子按顺序接回来'],scratch:['刮刮卡','刮开一层纸才看得到']};
+let cal=null,sel=0,editKey='',screen='make',friend=null;
+const blank=()=>({to:'',from:'',style:'paper',theme:'summer',n:8,start:Core.todayIn(tz),tz,days:Array.from({length:8},()=>({}))});
+async function api(p,method='GET',body){const r=await fetch(p,{method,headers:body?{'Content-Type':'application/json'}:{},body:body&&JSON.stringify(body)}),o=await r.json();if(!r.ok&&!o.locked)throw new Error(o.error||'出错了');return o}
+
+/* ---------- 示例 ---------- */
+function snap(style,theme,box){return new Promise(ok=>{
+  const{k,art}=sceneArt(style,theme,8),im=new Image();im.onerror=()=>ok('');
+  im.onload=()=>{try{const c=document.createElement('canvas');c.width=900;c.height=900;c.getContext('2d').drawImage(im,box[0],box[1]+300,box[2],box[2],0,0,900,900);ok(c.toDataURL('image/jpeg',.85))}catch{ok('')}};
+  im.src=picture(k,BOX,art,true)})}
+async function sample(){
+  const c={...blank(),to:'小鱼',from:'阿橘'};
+  const[a,b]=await Promise.all([snap('book','summer',[575,738,158]),snap('paper','winter',[890,735,190])]);
+  c.days=[{type:'photo',mode:'jigsaw',size:3,img:a,title:'海边的小水獭',text:'它拿着冰淇淋，比我们还会过夏天。'},
+   {type:'music',mode:'code',title:'遇见',artist:'孙燕姿',link:'https://open.spotify.com/search/%E5%AD%99%E7%87%95%E5%A7%BF%20%E9%81%87%E8%A7%81',hint:'歌手是新加坡人，歌名两个字',text:'适合戴上耳机，傍晚在海边慢慢走。'},
+   {type:'book',mode:'title',title:'《姆明谷的冬天》',author:'托芙·扬松',hint:'一只白白胖胖的小精灵，第一次在冬天醒来',text:'一个人醒在冬天里，也能交到新朋友。'},
+   {type:'bless',mode:'scramble',text:'愿你新的一年，有人陪你吃饭，有歌陪你走路，有好梦陪你睡觉。'},
+   {type:'plan',mode:'scratch',title:'一起去看一次日出',when:'明年春天',text:'我负责闹钟，你负责早餐。'},
+   {type:'book',mode:'isbn',title:'The Little Prince',author:'Antoine de Saint-Exupéry',isbn:'9780156012195',hint:'他住在一颗很小的星球上，有一朵玫瑰',text:'这是英文版，睡前读几页刚刚好。'},
+   {type:'photo',mode:'direct',size:3,img:b,title:'门口的雪人',text:'以后找个下雪的地方，我们也堆一个。'},
+   {type:'bless',mode:'direct',text:'今年最后一扇窗也打开了。谢谢你陪我走到这里，明年也请多多关照。'}];
+  return c;
+}
+
+/* ---------- 制作 ---------- */
+const save=()=>{if(!editKey&&!store.set(KEY,cal))toast('草稿太大，浏览器存不下了，请别关闭页面')};
+const dates=()=>Array.from({length:cal.n},(_,i)=>Core.addDays(cal.start,i));
+function title(c){$('title').textContent=`给${c.to||'朋友'}的${c.n==7?'七':'八'}天惊喜`;const e=Core.addDays(c.start,c.n-1);$('sub').textContent=`${Core.short(c.start)}到${Core.short(e)}，每天开一扇窗`}
+function makeStage(){title(cal);drawStage(cal,dates().map((date,i)=>{const d=cal.days[i];return{date,sel:i==sel,icon:d.type&&!Core.missing(d)?d.type:'',label:Core.missing(d)||'已填好'}}))}
+function strip(){
+  $('strip').innerHTML=dates().map((d,i)=>`<button type="button" class="date" data-day="${i}" aria-pressed="${i==sel}"><b>${+d.slice(8)}</b><span>${cal.days[i].type?(Core.missing(cal.days[i])?'未完成':TYPE[cal.days[i].type]):'空'}</span></button>`).join('');
+  const left=dates().filter((_,i)=>Core.missing(cal.days[i])).length;$('left').textContent=!cal.to?'还没写朋友的名字':left?`还有 ${left} 天没填好`:'都填好了，可以送出';
+}
+const field=(k,label,ph,o={})=>`<label class="f" for="d-${k}"><span>${label}</span>${o.area?`<textarea id="d-${k}" data-k="${k}" rows="3" maxlength="${o.max}" placeholder="${ph}">${esc(cal.days[sel][k])}</textarea>`:`<input id="d-${k}" data-k="${k}" maxlength="${o.max}" placeholder="${ph}" value="${esc(cal.days[sel][k])}" ${o.at||''}>`}</label>`;
+function editor(){
+  const d=cal.days[sel],t=d.type,F=Core.FIELDS[t]||{},f=(k,l,p,o)=>field(k,l,p,{max:F[k],...o});
+  const photo=l=>`<div class="up">${d.img?`<img alt="已上传" src="${esc(d.img)}">`:''}<label class="btn ghost" for="d-img">${d.img?'换一张':l}<input type="file" id="d-img" accept="image/*"></label></div>`;
+  const forms={
+    photo:()=>photo('上传照片')+f('title','照片的名字','例如：海边那天')+f('text','想说的话','背后的故事',{area:1}),
+    book:()=>f('title','书名','例如：小王子')+f('author','作者','会作为线索给朋友看')+f('isbn','ISBN（选“补 ISBN”时要填）','书背面条码下的 13 位数字',{at:'inputmode="numeric"'})+f('hint','线索','一句提示，别写出书名')+f('text','推荐理由','为什么想送给 TA',{area:1})+photo('上传封面（可选）'),
+    music:()=>f('title','歌名','例如：遇见')+f('artist','歌手','猜出来后才会显示')+f('link','歌曲链接','粘贴 Spotify 或其他音乐链接',{at:'type="url" inputmode="url"'})+f('hint','线索','一句提示，别写出歌名')+f('text','想说的话','为什么是这首歌',{area:1}),
+    bless:()=>f('text','写一段祝福','愿你……',{area:1}),
+    plan:()=>f('title','约定或愿望','例如：一起去看日出')+f('when','什么时候','例如：明年春天')+f('text','想说的话','我负责闹钟，你负责早餐',{area:1})};
+  const s=cal.style;
+  $('editor').innerHTML=`<h2>${Core.short(dates()[sel])}送什么？</h2><div class="types">${Object.keys(TYPE).map(k=>`<button type="button" data-type="${k}" aria-pressed="${k==t}"><img alt="" src="${icon(k,s)}">${TYPE[k]}</button>`).join('')}</div>`+(t?forms[t]()+`<h3>朋友怎么打开它？</h3><div class="modes">${Core.MODES[t].map(m=>`<button type="button" data-mode="${m}" aria-pressed="${m==d.mode}"><b>${MODE[m][0]}</b><span>${MODE[m][1]}</span></button>`).join('')}</div>${d.mode=='jigsaw'?`<div class="seg" role="group" aria-label="拼图块数">${[3,4].map(n=>`<button type="button" data-size="${n}" aria-pressed="${(d.size||3)==n}">${n*n} 块</button>`).join('')}</div>`:''}<div class="row"><p id="miss" role="status"></p><button type="button" class="btn ghost" id="try">试玩这一天</button></div>`:'<p class="tip">先选一种礼物，再填内容。</p>');
+  status();
+}
+function status(){const m=Core.missing(cal.days[sel]);if($('miss')){$('miss').textContent=m;$('try').disabled=!!m}}
+function touch(){save();makeStage();strip();status()}
+function pick(i){sel=i;strip();editor();makeStage()}
+function basics(){
+  $('to').value=cal.to;$('from').value=cal.from;$('start').value=cal.start;
+  for(const k of['style','theme','n'])document.querySelectorAll(`[name=${k}]`).forEach(e=>e.checked=e.value==cal[k]);
+  if(sel>=cal.n)sel=0;
+}
+function make(){
+  screen='make';document.body.classList.remove('view');$('panel').hidden=false;$('sim').hidden=true;basics();pick(sel);fit();
+  $('send').textContent=editKey?'保存修改':'生成分享链接';$('remove').hidden=!editKey;$('demo').hidden=$('clear').hidden=!!editKey;
+}
+async function shrink(file){
+  const u=URL.createObjectURL(file);
+  try{const im=new Image();im.src=u;await im.decode();
+    for(const[m,q]of[[1200,.82],[900,.75],[700,.65]]){const s=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,im.width*s);c.height=Math.max(1,im.height*s);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);const d=c.toDataURL('image/jpeg',q);if(d.length<6e5)return d}
+    throw 0}finally{URL.revokeObjectURL(u)}
+}
+$('panel').addEventListener('input',e=>{const t=e.target,k=t.dataset.k;
+  if(k){cal.days[sel][k]=t.value;return touch()}
+  if(t.id=='to'||t.id=='from'){cal[t.id]=t.value;touch()}});
+$('panel').addEventListener('change',async e=>{const t=e.target;
+  if(t.id=='d-img'&&t.files[0]){const i=sel;try{cal.days[i].img=await shrink(t.files[0])}catch{return toast('这张图片打不开，换一张试试')}save();if(i==sel)editor();makeStage();strip();return}
+  if(t.id=='start'){if(Core.isDate(t.value)){cal.start=t.value;save();pick(sel)}return}
+  if(['style','theme','n'].includes(t.name)){cal[t.name]=t.name=='n'?+t.value:t.value;if(sel>=cal.n)sel=0;save();pick(sel)}});
+$('panel').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=cal.days[sel],x=b.dataset;
+  if(x.day)return pick(+x.day);
+  if(x.type){if(x.type!=d.type){const text=d.text;cal.days[sel]={type:x.type,mode:Core.MODES[x.type][1],size:3,text:text||''}}save();editor();makeStage();strip();$('editor').querySelector(`[data-type=${x.type}]`).focus();return}
+  if(x.mode||x.size){if(x.mode)d.mode=x.mode;else d.size=+x.size;save();editor();touch();$('editor').querySelector(x.mode?`[data-mode=${x.mode}]`:`[data-size="${x.size}"]`).focus();return}
+  if(b.id=='try'){const c={...cal,days:cal.days.slice(0,cal.n)},i=sel,date=dates()[i];return play({puzzle:Core.view(c,date,'try').days[i].puzzle,date,style:cal.style,ask:async(a,g)=>Core.solve(c,date,i,a,g)})}
+  if(b.id=='preview')return preview();
+  if(b.id=='demo'||b.id=='clear'){if(cal.days.some(d=>d.type)&&x.sure!='1'){x.sure='1';const old=b.textContent;b.textContent='会盖掉现在的内容，再点一次';setTimeout(()=>{x.sure='';b.textContent=old},3500);return}cal=b.id=='demo'?await sample():blank();sel=0;save();make();return}
+  if(b.id=='remove'){if(x.sure!='1'){x.sure='1';b.textContent='删掉就找不回来了，再点一次';return}try{await api('/api/edit/'+editKey,'DELETE');location.href='/'}catch(e){toast(e.message)}return}
+  if(b.id=='send')return send(b);
+});
+async function send(b){
+  let c;try{c=Core.clean({...cal,days:cal.days.slice(0,cal.n)})}catch(e){const i=dates().findIndex((_,i)=>Core.missing(cal.days[i]));if(cal.to&&i>=0)pick(i);else $('to').focus();return toast(e.message)}
+  if(!HOST){$('card').innerHTML='<h2 id="ct">内容都填好了</h2><p>这里是试玩版，还不能生成给朋友的链接。网站部署上线后，点这个按钮就会得到专属链接。</p><div class="row"><button class="btn" data-shut>知道了</button></div>';return dlg().showModal()}
+  b.disabled=true;
+  try{const r=editKey?await api('/api/edit/'+editKey,'PUT',c):await api('/api/calendars','POST',c);editKey=r.key;
+    const u=location.origin+'/c/'+r.id,k=location.origin+'/e/'+r.key;history.replaceState(null,'','/e/'+r.key);
+    try{localStorage.removeItem(KEY)}catch{}make();
+    $('card').innerHTML=`<h2 id="ct">日历做好了</h2><label class="f" for="u-c"><span>发给${esc(c.to)}的链接</span><input id="u-c" readonly value="${esc(u)}"></label><button class="btn" data-copy="u-c">复制链接</button><label class="f" for="u-e"><span>你自己的编辑链接，请收好，别发给朋友</span><input id="u-e" readonly value="${esc(k)}"></label><button class="btn ghost" data-copy="u-e">复制编辑链接</button><div class="row"><button class="link" data-shut>关闭</button></div>`;dlg().showModal();
+  }catch(e){toast(e.message)}finally{b.disabled=false}
+}
+
+/* ---------- 收礼物 ---------- */
+// src: {view(), solve(day,answer,giveup), id, now?}
+async function openAs(src){
+  friend=src;src.done=new Set(src.id?store.get('opened-'+src.id)||[]:[]);screen='view';document.body.classList.add('view');$('panel').hidden=true;await refresh();fit();
+}
+async function refresh(){const v=friend.v=await friend.view();title(v);friendStage()}
+function friendStage(){const v=friend.v;drawStage(v,v.days.map((d,i)=>{const got=friend.done.has(d.date)&&d.open&&d.puzzle;return{date:d.date,icon:got?d.puzzle.type:'',can:d.open&&!got,label:got?'已打开':d.open?'可以打开':'还没到日子'}}))}
+async function tap(i,el){
+  if(!friend.v.days[i].open)try{await refresh()}catch{}
+  const d=friend.v.days[i];
+  if(!d.open){el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');return toast(`${Core.short(d.date)}才能打开，还有 ${d.wait} 天`)}
+  if(!d.puzzle)return toast('这一天还没填好');
+  const me=friend,solved=me.done.has(d.date);
+  play({puzzle:d.puzzle,date:d.date,solved,style:me.v.style,ask:(a,g)=>me.solve(i,a,g),done(){if(!me.done.has(d.date)){me.done.add(d.date);if(me.id)store.set('opened-'+me.id,[...me.done]);if(friend==me)friendStage()}}});
+}
+function preview(){
+  const c={...cal,to:cal.to||'朋友',days:cal.days.slice(0,cal.n)};let now=today();if(Core.diff(now,c.start)<0||Core.diff(now,Core.addDays(c.start,c.n-1))>0)now=c.start;
+  const src={view:async()=>Core.view(c,src.now,'try'),solve:async(i,a,g)=>Core.solve(c,src.now,i,a,g),now};
+  const bar=()=>{$('sim-day').textContent=Core.short(src.now);$('prev').disabled=Core.diff(src.now,c.start)<0;$('next').disabled=src.now==Core.addDays(c.start,c.n-1)};
+  const go=n=>{src.now=Core.addDays(src.now,n);bar();refresh()};$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);$('back').onclick=()=>make();
+  $('sim').hidden=false;bar();openAs(src);scrollTo(0,0);
+}
+$('world').addEventListener('click',e=>{const b=e.target.closest('.door');if(!b)return;const i=+b.dataset.i;screen=='make'?pick(i):tap(i,b)});
+$('dlg').addEventListener('click',e=>{const c=e.target.closest('[data-copy]');
+  if(c){const i=$(c.dataset.copy);navigator.clipboard.writeText(i.value).then(()=>c.textContent='已复制',()=>{i.select();toast('请手动复制')})}
+  if(e.target==$('dlg')&&!$('jig')&&!$('foil')||e.target.closest('[data-shut]'))$('dlg').close()});
+$('dlg').addEventListener('close',stopPlay);
+const ro=new ResizeObserver(fit);ro.observe($('stage'));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&screen=='view'&&friend?.id)refresh().catch(()=>{})});
+async function boot(){
+  const m=HOST&&/^\/(c|e)\/([\w.-]+)$/.exec(path);
+  try{
+    if(m&&m[1]=='c'){const id=m[2],u='/api/c/'+id;return await openAs({id,view:()=>api(u),solve:(day,answer,giveup)=>api(u+'/solve','POST',{day,answer,giveup})})}
+    if(m){editKey=m[2];cal=(await api('/api/edit/'+editKey)).cal;cal.days=Array.from({length:8},(_,i)=>cal.days[i]||{});return make()}
+  }catch(e){$('title').textContent='打不开这本日历';$('sub').textContent=e.message;$('panel').hidden=true;document.body.classList.add('view');drawStage({style:'paper',theme:'winter',n:7},[]);return fit()}
+  const d=store.get(KEY);cal=d&&Core.isDate(d.start)&&Core.goodTz(d.tz)&&d.days?.length==8?{...blank(),...d}:HOST?blank():await sample();make();
+}
+boot();
+}

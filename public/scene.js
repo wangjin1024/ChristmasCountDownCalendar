@@ -48,7 +48,8 @@ const flower=(k,c)=>many(5,i=>`<g transform="rotate(${i*72})">${k.S(E(0,-13,9,12
 const cart=k=>k.S('M-70 -190Q0 -250 70 -190Z','#ff7d6e')+k.S('M-24 -199Q0 -232 24 -199L24 -190L-24 -190Z','#fff6e2',{n:1,f:0})+k.S(R(-5,-190,10,112),'#fff6e2')+k.S(R(-68,-88,136,66,8),'#5cc4ba',{h:1})+k.S(R(-52,-74,104,36,6),'#fff6e2')+k.S('M-20 -46L-8 -46L-14 -40Z','#e8a75c',{w:3})+[[-28,'#ff9db0'],[0,'#ffd24d'],[28,'#a8dc8c']].map(([x,c])=>k.S(E(x,-59,10),c,{w:3})).join('')+k.S(E(-40,-16,19),'#fff6e2')+k.S(E(40,-16,19),'#fff6e2')+k.S(E(-40,-16,5),INK,{n:1})+k.S(E(40,-16,5),INK,{n:1});
 
 /* ---------- 四个场景 ---------- */
-const DOORS=[[765,322,70,78],[647,484,76,96],[762,484,76,96],[877,484,76,96],[647,648,76,94],[877,648,76,94],[754,660,92,160]];
+// 7 天：阁楼 1 扇；8 天：阁楼 2 扇。最后一天永远是大门
+const doorsFor=n=>[...(n==8?[[737,343,52,70],[811,343,52,70]]:[[765,322,70,78]]),[647,484,76,96],[762,484,76,96],[877,484,76,96],[647,648,76,94],[877,648,76,94],[754,660,92,160]];
 const LOOK={
  'book-winter':{sky:'#86aed0',title:'#fffaf0',acc:'#c93f3b',acc2:'#3f7d63',shut:'#3f8f7a',wall:'#e0694f',tree:['#2f7560','#4d9478'],far:['#b9d3e6','#dbe8ee']},
  'paper-winter':{sky:'#1d3b66',title:'#fff4d6',acc:'#c8393c',acc2:'#28537f',shut:'#1f6a5c',wall:'#cf4440',tree:['#1c5a5a','#2d7a70'],far:['#8fb8d2','#c5dcea']},
@@ -115,7 +116,7 @@ function winterScene(k,c){
 const gift=(k,a,b)=>k.S(R(-34,-56,68,56,3),a,{h:1})+k.S(R(-40,-70,80,20,4),a)+k.S(R(-7,-70,14,70),b,{w:3})+k.S('M0 -70Q-34 -104 -30 -76Q-22 -66 0 -70Q34 -104 30 -76Q22 -66 0 -70Z',b,{w:3});
 
 // 窗框、窗台
-function frames(k,c,sill){return DOORS.map(([x,y,w,h],i)=>k.S(R(x-9,y-9,w+18,h+(i==6?9:18),3),c,{f:1})+(i==6?'':k.S(R(x-15,y+h+4,w+30,12,4),sill,{f:1}))).join('')}
+function frames(k,c,sill){const n=k.doors.length-1;return k.doors.map(([x,y,w,h],i)=>{const p=w<60?6:9;return k.S(R(x-p,y-p,w+2*p,h+(i==n?p:2*p),3),c,{f:1})+(i==n?'':k.S(R(x-p-4,y+h+4,w+2*p+8,12,4),sill,{f:1}))}).join('')}
 
 function summerScene(k,c){
   const{S,L}=k,w='#fff6e2';let o=backdrop(k,'summer',c);
