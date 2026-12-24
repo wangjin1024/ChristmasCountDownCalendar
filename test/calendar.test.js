@@ -77,23 +77,27 @@ test('频率限制：新建每小时 10 本，换实例也算数，过一小时�
   const l=limiter(store);for(let i=0;i<120;i++)assert.equal(l.any('3.3.3.3',0),0);assert.equal(l.any('3.3.3.3',0),60);assert.equal(l.any('3.3.3.3',6e4),0);
   assert.equal(who('2001:db8:1:2:3::4'),who('2001:0db8:1:2::9'));assert.notEqual(who('2001:db8:1:2::1'),who('2001:db8:1:3::1'));assert.equal(who('::ffff:1.2.3.4'),'1.2.3.4');
 });
-test('统计：要密码，只有数字；自己看不算，每本只记一次',async()=>{
-  const{handler}=require('../server.js'),{newId}=require('../stats.js'),m=new Map();let saves=0,lists=0;
-  const store={async load(k){return m.get(k)??null},async save(k,v){saves++;m.set(k,v)},async remove(k){m.delete(k)},async names(){lists++;return[...m.keys()].map(id=>({id,at:Date.parse('2026-12-20T00:00:00Z'),size:10}))}};
+test('省额度：做一本写一次，朋友来一次读一次，没改动不写；统计只有数字',async()=>{
+  const{handler}=require('../server.js'),{newId}=require('../stats.js'),m=new Map(),count={load:0,save:0,names:0};
+  const store={async load(k){count.load++;return structuredClone(m.get(k)??null)},async save(k,v){count.save++;m.set(k,structuredClone(v))},async remove(k){m.delete(k)},async names(){count.names++;return[...m.keys()].map(id=>({id,at:Date.parse('2026-12-20T00:00:00Z'),size:10}))}};
   let now=new Date('2026-12-31T04:00:00Z');const h=handler({store,now:()=>now,ip:()=>'1.1.1.1',password:'pw'});
   const call=async(url,method='GET',body,hh=h)=>{const r={setHeader(){},writeHead(s){r.s=s},end(b){r.b=JSON.parse(b)}};await hh({url,method,body,headers:{}},r);return r},st=async()=>{now=new Date(+now+3e5);return(await call('/api/stats','POST',{password:'pw'})).b};
-  const a=(await call('/api/calendars','POST',sample())).b,b=(await call('/api/calendars','POST',sample())).b;assert.match(a.id,/-261231$/);assert.equal(saves,2);assert.ok(newId(Date.parse('2026-12-31T16:00:00Z')).endsWith('-270101'));
-  m.set('A'.repeat(22),m.get(a.id));
+  const a=(await call('/api/calendars','POST',sample())).b;assert.match(a.id,/-261231$/);assert.equal(count.save,1);assert.ok(newId(Date.parse('2026-12-31T16:00:00Z')).endsWith('-270101'));
+  count.load=0;await Promise.all([1,2].map(()=>call('/api/c/'+a.id)));for(let i=0;i<8;i++)assert.ok((await call('/api/c/'+a.id+'/solve','POST',{day:i,giveup:true})).b.ok);assert.equal(count.load,1);
+  assert.equal((await call('/api/edit/'+a.key,'PUT',sample())).s,200);assert.equal(count.save,1);
+  await call('/api/edit/'+a.key,'PUT',{...sample(),to:'新名字'});assert.equal(count.save,2);assert.equal((await call('/api/c/'+a.id)).b.to,'新名字');
+  m.set('A'.repeat(22),m.get(a.id));m.set('limit-x',{});
   assert.equal((await call('/api/stats','POST',{password:'x'})).s,403);assert.equal((await call('/api/stats','POST',{})).s,403);assert.equal((await call('/api/stats','POST',{password:''},handler({store,password:''}))).s,503);
-  assert.equal((await call('/api/c/'+a.id+'?quiet')).s,200);await call('/api/c/'+a.id+'/solve?quiet','POST',{day:7});let s=await st();assert.deepEqual([s.total,s.open,s.done],[3,0,0]);
-  for(let i=0;i<3;i++){await call('/api/c/'+a.id);await call('/api/c/'+a.id+'/solve','POST',{day:7})}await call('/api/c/'+b.id);assert.equal(saves,5);
-  s=await st();assert.deepEqual([s.total,s.open,s.done,s.days[0].n,s.days[11].n],[3,2,1,2,1]);assert.ok(!/小鱼|秘密/.test(JSON.stringify(s)));
-  const n=lists;await call('/api/stats','POST',{password:'pw'});assert.equal(lists,n);
-  assert.equal((await call('/api/c/open-'+a.id)).s,404);await call('/api/edit/'+a.key,'DELETE');s=await st();assert.deepEqual([s.total,s.open,s.done],[2,1,0]);
+  let s=await st();assert.deepEqual([s.total,s.days[0].n,s.days[11].n],[2,1,1]);assert.ok(!/小鱼|名字|秘密/.test(JSON.stringify(s)));
+  await call('/api/stats','POST',{password:'pw'});assert.equal(count.names,1);
+  await call('/api/edit/'+a.key,'DELETE');assert.equal((await call('/api/c/'+a.id)).s,404);assert.equal((await st()).total,1);
   for(let i=0;i<10;i++)await call('/api/stats','POST',{password:'x'});assert.equal((await call('/api/stats','POST',{password:'x'})).s,429);
 });
 test('Vercel Blob 存储：私有、不走缓存、能改能删',async()=>{
   const m=new Map(),seen=[];const sdk={async get(p,o){seen.push(o);return m.has(p)?{stream:new Blob([m.get(p)]).stream()}:null},async put(p,b,o){seen.push(o);m.set(p,b)},async del(p){m.delete(p)},async list(o){const a=[...m.keys()].filter(k=>k.startsWith(o.prefix)),i=+(o.cursor||0);return{blobs:a.slice(i,i+1).map(pathname=>({pathname,size:5,uploadedAt:new Date(0)})),hasMore:i+1<a.length,cursor:String(i+1)}}};
   const s=require('../store.js').blob(sdk);assert.equal(await s.load('a'),null);await s.save('a',{x:1});assert.deepEqual(await s.load('a'),{x:1});await s.save('b',{});assert.deepEqual(await s.names(),[{id:'a',at:0,size:5},{id:'b',at:0,size:5}]);await s.remove('a');assert.equal(await s.load('a'),null);
   assert.ok(seen.every(o=>o.access=='private'));assert.equal(seen[0].useCache,false);
+  // 新编号走缓存，编辑时读原件；存的是压缩过的，以前没压缩的也能读
+  const id='A'.repeat(22)+'-261225',big={x:'ab1/'.repeat(5000)};seen.length=0;await s.save(id,big);assert.equal(seen[0].cacheControlMaxAge,300);assert.ok(m.get(`calendars/${id}.json`).length<2000);
+  assert.deepEqual(await s.load(id),big);await s.load(id,true);assert.deepEqual(seen.slice(1).map(o=>o.useCache),[true,false]);m.set('calendars/old.json','{"y":2}');assert.deepEqual(await s.load('old'),{y:2});
 });

@@ -6,7 +6,11 @@ const token=n=>crypto.randomBytes(n).toString('base64url'),hash=s=>crypto.create
 // ip：怎么认出访客。请求头能伪造，所以默认只信连接本身的地址
 function handler({store,now=()=>new Date(),ip=req=>req.socket?.remoteAddress,password=process.env.STATS_PASSWORD}){
   const limit=limiter(store),stat=stats(store);
-  const load=id=>ID.test(id)?store.load(id):null;
+  const load=id=>ID.test(id)?store.load(id,true):null;
+  // 朋友看和拆：同一本一分钟内只读一次存储
+  const near=new Map(),peek=(id,t)=>{const e=near.get(id);if(e&&t-e.t<6e4)return e.r;if(!ID.test(id))return null;
+    if(near.size>=100)near.delete(near.keys().next().value);
+    const r=Promise.resolve(store.load(id)).then(x=>{if(!x)near.delete(id);return x},e=>{near.delete(id);throw e});near.delete(id);near.set(id,{t,r});return r};
   const owned=async key=>{const[id,secret]=String(key).split('.'),r=await load(id||'');return r&&secret&&crypto.timingSafeEqual(Buffer.from(hash(secret)),Buffer.from(r.key))?[id,r]:null};
   const parsed=(req,T)=>{try{return req.body}catch{throw new Core.Bad(T('内容格式不对','That content couldn\'t be read'))}}; // Vercel 已经读好的请求体
   const body=async(req,T)=>parsed(req,T)??new Promise((ok,no)=>{let n=0;const a=[];req.on('data',b=>{n+=b.length;if(n>MAX){no(new Core.Bad(T('图片太大了','The photos are too large')));a.length=0}else a.push(b)}).on('end',()=>{try{ok(JSON.parse(Buffer.concat(a)))}catch{no(new Core.Bad(T('内容格式不对','That content couldn\'t be read')))}}).on('error',no)});
@@ -25,14 +29,13 @@ function handler({store,now=()=>new Date(),ip=req=>req.socket?.remoteAddress,pas
       if(k=/^\/api\/edit\/([\w.-]+)$/.exec(p)){
         const o=await owned(k[1]);if(!o)return json({error:T('找不到这本日历','This calendar can\'t be found')},404);const[id,r]=o;
         if(m=='GET')return json({id,cal:r.cal});
-        if(m=='PUT'){if(wait=limit.edit(from,t))return busy(wait);r.cal=Core.clean(await body(req,T),true,lang);await store.save(id,r);return json({id,key:k[1]})}
-        if(m=='DELETE'){await store.remove(id);return json({ok:true})}
+        if(m=='PUT'){if(wait=limit.edit(from,t))return busy(wait);const c=Core.clean(await body(req,T),true,lang);if(JSON.stringify(c)!=JSON.stringify(r.cal)){r.cal=c;await store.save(id,r);near.delete(id)}return json({id,key:k[1]})}
+        if(m=='DELETE'){await store.remove(id);near.delete(id);return json({ok:true})}
       }
       if(k=/^\/api\/c\/([\w-]+)(\/solve)?$/.exec(p)){
-        const r=await load(k[1]);if(!r)return json({error:T('找不到这本日历','This calendar can\'t be found')},404);const today=Core.todayIn(r.cal.tz,now());
-        const quiet=new URL(req.url,'http://x').searchParams.has('quiet'); // 自己看、扫纪念图的，不算朋友打开
-        if(!k[2]&&m=='GET'){if(!quiet)await stat.mark('open',k[1]);return json(Core.view(r.cal,today,k[1]))}
-        if(k[2]&&m=='POST'){const b=await body(req,T)||{},o=Core.solve(r.cal,today,Number.isInteger(b.day)?b.day:-1,b.answer,b.giveup,lang);if(o.ok&&!quiet&&b.day==r.cal.n-1)await stat.mark('done',k[1]);return json(o,o.locked?403:200)}
+        const r=await peek(k[1],t);if(!r)return json({error:T('找不到这本日历','This calendar can\'t be found')},404);const today=Core.todayIn(r.cal.tz,now());
+        if(!k[2]&&m=='GET')return json(Core.view(r.cal,today,k[1]));
+        if(k[2]&&m=='POST'){const b=await body(req,T)||{},o=Core.solve(r.cal,today,Number.isInteger(b.day)?b.day:-1,b.answer,b.giveup,lang);return json(o,o.locked?403:200)}
       }
       if(p=='/api/stats'&&m=='POST'){
         if(!password)return json({error:'还没设置 STATS_PASSWORD'},503);

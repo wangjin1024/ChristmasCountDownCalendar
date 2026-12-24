@@ -134,7 +134,8 @@ function make(){
 async function shrink(file){
   const u=URL.createObjectURL(file);
   try{const im=new Image();im.src=u;await im.decode();
-    for(const[m,q]of[[1200,.82],[900,.75],[700,.65]]){const s=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,im.width*s);c.height=Math.max(1,im.height*s);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);const d=c.toDataURL('image/jpeg',q);if(d.length<4.8e5)return d}
+    // 够清楚就行：存储空间有限。支持 WebP 的浏览器用 WebP，更小；不支持的会退回 PNG，那就改用 JPEG
+    for(const[m,q]of[[1000,.74],[850,.68],[700,.6],[560,.5]]){const s=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,im.width*s);c.height=Math.max(1,im.height*s);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);let d=c.toDataURL('image/webp',q);if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/jpeg',q);if(d.length<2.4e5)return d}
     throw 0}finally{URL.revokeObjectURL(u)}
 }
 $('panel').addEventListener('input',e=>{const t=e.target,k=t.dataset.k;
@@ -172,7 +173,7 @@ async function send(b){
   let c;try{c=Core.clean({...cal,days:cal.days.slice(0,cal.n)})}catch(e){const i=dates().findIndex((_,i)=>Core.missing(cal.days[i]));if(cal.to&&i>=0)pick(i);else{if(quick())step(0);$('to').focus()}return toast(e.message)}
   if(!HOST){$('card').innerHTML=`<h2 id="ct">${T('内容都填好了','Everything is filled in')}</h2><p>${T('这里是试玩版，还不能生成给朋友的链接。网站部署上线后，点这个按钮就会得到专属链接。','This is a demo, so it can\'t create a link yet. On the live site, this button gives you a link to send.')}</p><div class="row"><button class="btn" data-shut>${T('知道了','OK')}</button></div>`;return dlg().showModal()}
   b.disabled=true;
-  try{const r=editKey?await api('/api/edit/'+editKey,'PUT',c):await api('/api/calendars','POST',c);editKey=r.key;store.set('made-'+r.id,1);
+  try{const r=editKey?await api('/api/edit/'+editKey,'PUT',c):await api('/api/calendars','POST',c);editKey=r.key;
     const u=friendLink(r.id),k=location.origin+'/e/'+r.key;history.replaceState(null,'','/e/'+r.key);
     try{localStorage.removeItem(KEY)}catch{}delete cal.quick;make();
     $('card').innerHTML=`<h2 id="ct">${T('日历做好了','Your calendar is ready')}</h2><label class="f" for="u-c"><span>${T(`发给${esc(c.to)}的链接`,`Link for ${esc(c.to)}`)}</span><input id="u-c" readonly value="${esc(u)}"></label><button class="btn" data-copy="u-c">${T('复制链接','Copy link')}</button><label class="f" for="u-e"><span>${T('你自己的编辑链接，请收好，别发给朋友','Your own edit link. Keep it safe and don\'t send it to your friend')}</span><input id="u-e" readonly value="${esc(k)}"></label><button class="btn ghost" data-copy="u-e">${T('复制编辑链接','Copy edit link')}</button><div class="row"><button class="link" data-shut>${T('关闭','Close')}</button></div>`;dlg().showModal();
@@ -204,7 +205,8 @@ async function collect(me){
     out.push(r.ok?r.gift:{type:'place',title:T('秘密地点','A secret place'),text:T('到现场打过卡才能看到','Only shown to those who\'ve checked in there')})}return out;
 }
 async function tap(i,el){
-  if(!friend.v.days[i].open)try{await refresh()}catch{}
+  // 日子到了才去问服务器，没到就不用问
+  if(!friend.v.days[i].open&&friend.v.days[i].date<=Core.todayIn(friend.v.tz))try{await refresh()}catch{}
   const d=friend.v.days[i];
   if(!d.open){el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');return toast(T(`${Core.short(d.date)}才能打开，还有 ${d.wait} 天`,`Opens ${Core.short(d.date)}, ${d.wait} ${d.wait>1?'days':'day'} to go`))}
   if(!d.puzzle)return toast(T('这一天还没填好','This day isn\'t filled in yet'));
@@ -235,12 +237,11 @@ $('keep').onclick=()=>{const me=friend;showKeepsake(me.v,()=>collect(me),$('keep
 // 字体按用到的字分片下载，不挡住页面先显示
 const font=document.createElement('link');font.rel='stylesheet';font.href='fonts/xiaolai.css';document.head.append(font);
 const ro=new ResizeObserver(fit);ro.observe($('stage'));
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&screen=='view'&&friend?.id)refresh().catch(()=>{})});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&screen=='view'&&friend?.id&&friend.v&&friend.v.today!=Core.todayIn(friend.v.tz))refresh().catch(()=>{})});
 async function boot(){
   const m=HOST&&/^\/(c|e)\/([\w.-]+)$/.exec(path);
   try{
-    if(m&&m[1]=='c'){const id=m[2],u='/api/c/'+id,scan=location.hash=='#keep',q=scan||store.get('made-'+id)?'?quiet':'';// 自己做的、扫纪念图来的，不计入统计
-      await openAs({id,scan,view:()=>api(u+q),solve:(day,answer,giveup)=>api(u+'/solve'+q,'POST',{day,answer,giveup})});if(friend.scan&&!$('keep').hidden)$('keep').click();return}
+    if(m&&m[1]=='c'){const id=m[2],u='/api/c/'+id;await openAs({id,scan:location.hash=='#keep',view:()=>api(u),solve:(day,answer,giveup)=>api(u+'/solve','POST',{day,answer,giveup})});if(friend.scan&&!$('keep').hidden)$('keep').click();return}
     if(m){editKey=m[2];cal=(await api('/api/edit/'+editKey)).cal;cal.days=Array.from({length:8},(_,i)=>cal.days[i]||{});return make()}
   }catch(e){$('title').textContent=T('打不开这本日历','Can\'t open this calendar');$('sub').textContent=e.message;$('panel').hidden=true;document.body.classList.add('view');drawStage({theme:'winter',n:7},[]);return fit()}
   const d=store.get(KEY);cal=d&&Core.isDate(d.start)&&Core.goodTz(d.tz)&&d.days?.length==8?{...blank(),...d,days:d.days.map(Core.cleanDay)}:HOST?{...blank(),n:7,days:presets(),quick:0}:await sample();if(!(Number.isInteger(cal.quick)&&cal.quick>=0&&cal.quick<9))delete cal.quick;else sel=Math.max(0,Math.min(6,cal.quick-1));make();
