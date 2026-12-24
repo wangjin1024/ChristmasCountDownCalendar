@@ -1,12 +1,12 @@
 // 零依赖的小服务器：保存日历、发分享链接、按服务器时间判断哪扇窗能开。
-const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),Core=require('./public/core.js'),{files}=require('./store.js'),{limiter}=require('./limit.js');
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),Core=require('./public/core.js'),{files}=require('./store.js'),{limiter}=require('./limit.js'),{stats,newId,same,ID}=require('./stats.js');
 const PUB=path.join(__dirname,'public'),MAX=4.4e6;
 const MIME={'.css':'text/css; charset=utf-8','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png'};
 const token=n=>crypto.randomBytes(n).toString('base64url'),hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 // ip：怎么认出访客。请求头能伪造，所以默认只信连接本身的地址
-function handler({store,now=()=>new Date(),ip=req=>req.socket?.remoteAddress}){
-  const limit=limiter(store);
-  const load=id=>/^[\w-]{22}$/.test(id)?store.load(id):null;
+function handler({store,now=()=>new Date(),ip=req=>req.socket?.remoteAddress,password=process.env.STATS_PASSWORD}){
+  const limit=limiter(store),stat=stats(store);
+  const load=id=>ID.test(id)?store.load(id):null;
   const owned=async key=>{const[id,secret]=String(key).split('.'),r=await load(id||'');return r&&secret&&crypto.timingSafeEqual(Buffer.from(hash(secret)),Buffer.from(r.key))?[id,r]:null};
   const parsed=(req,T)=>{try{return req.body}catch{throw new Core.Bad(T('内容格式不对','That content couldn\'t be read'))}}; // Vercel 已经读好的请求体
   const body=async(req,T)=>parsed(req,T)??new Promise((ok,no)=>{let n=0;const a=[];req.on('data',b=>{n+=b.length;if(n>MAX){no(new Core.Bad(T('图片太大了','The photos are too large')));a.length=0}else a.push(b)}).on('end',()=>{try{ok(JSON.parse(Buffer.concat(a)))}catch{no(new Core.Bad(T('内容格式不对','That content couldn\'t be read')))}}).on('error',no)});
@@ -20,7 +20,7 @@ function handler({store,now=()=>new Date(),ip=req=>req.socket?.remoteAddress}){
       if(p.startsWith('/api/')&&(wait=limit.any(from,t)))return busy(wait);
       if(p=='/api/calendars'&&m=='POST'){
         const c=Core.clean(await body(req,T),true,lang);if(wait=await limit.create(from,t))return busy(wait);
-        const id=token(16),secret=token(24);await store.save(id,{key:hash(secret),cal:c});return json({id,key:id+'.'+secret},201);
+        const id=newId(t),secret=token(24);await store.save(id,{key:hash(secret),cal:c});return json({id,key:id+'.'+secret},201);
       }
       if(k=/^\/api\/edit\/([\w.-]+)$/.exec(p)){
         const o=await owned(k[1]);if(!o)return json({error:T('找不到这本日历','This calendar can\'t be found')},404);const[id,r]=o;
@@ -30,13 +30,19 @@ function handler({store,now=()=>new Date(),ip=req=>req.socket?.remoteAddress}){
       }
       if(k=/^\/api\/c\/([\w-]+)(\/solve)?$/.exec(p)){
         const r=await load(k[1]);if(!r)return json({error:T('找不到这本日历','This calendar can\'t be found')},404);const today=Core.todayIn(r.cal.tz,now());
-        if(!k[2]&&m=='GET')return json(Core.view(r.cal,today,k[1]));
-        if(k[2]&&m=='POST'){const b=await body(req,T)||{},o=Core.solve(r.cal,today,Number.isInteger(b.day)?b.day:-1,b.answer,b.giveup,lang);return json(o,o.locked?403:200)}
+        const quiet=new URL(req.url,'http://x').searchParams.has('quiet'); // 自己看、扫纪念图的，不算朋友打开
+        if(!k[2]&&m=='GET'){if(!quiet)await stat.mark('open',k[1]);return json(Core.view(r.cal,today,k[1]))}
+        if(k[2]&&m=='POST'){const b=await body(req,T)||{},o=Core.solve(r.cal,today,Number.isInteger(b.day)?b.day:-1,b.answer,b.giveup,lang);if(o.ok&&!quiet&&b.day==r.cal.n-1)await stat.mark('done',k[1]);return json(o,o.locked?403:200)}
+      }
+      if(p=='/api/stats'&&m=='POST'){
+        if(!password)return json({error:'还没设置 STATS_PASSWORD'},503);
+        const b=await body(req,T);if(!same(b?.password??'',password)){wait=limit.login(from,t);return wait?busy(wait):json({error:'密码不对'},403)}
+        return json(await stat.read(t));
       }
       if(p=='/config.js'){res.writeHead(200,{...head,'Content-Type':MIME['.js']});return res.end('window.HOSTED=true')}
       if(p.startsWith('/api/'))return json({error:T('没有这个接口','No such endpoint')},404);
       if(m!='GET'&&m!='HEAD')return json({error:T('不支持','Not supported')},405);
-      const page=p=='/'||/^\/(c|e)\/[\w.-]+$/.test(p),f=path.join(PUB,page?'index.html':p);
+      const page=p=='/'||/^\/(c|e)\/[\w.-]+$/.test(p),f=path.join(PUB,page?'index.html':p=='/stats'?'stats.html':p);
       if(!f.startsWith(PUB+path.sep)||!MIME[path.extname(f)]||!fs.existsSync(f)){res.writeHead(404,head);return res.end('404')}
       const d=fs.readFileSync(f);
       res.writeHead(200,{...head,'Content-Type':MIME[path.extname(f)]});res.end(m=='HEAD'?'':d);
