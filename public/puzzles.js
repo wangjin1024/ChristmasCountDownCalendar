@@ -75,7 +75,7 @@ async function play({puzzle:q,date,solved,ask,done,fake}){
   }
   frame('这张数独里藏着密码','解出带字母的彩色格子，补全这串数字',`<div class="secret" aria-live="polite"></div>${hint}<div id="sudoku"></div>`);
   sudokuPad($('sudoku'),q,card.querySelector('.secret'),say,()=>{$('skip').hidden=false},code=>tryIt(code,g=>{
-    card.innerHTML=head+`<h2 id="ct">密码解开了！</h2><div class="isbn">${esc(g.isbn)}</div><p>这串数字，好像印在什么东西的背面……<br>可以先去搜搜看，也可以直接揭晓。</p><button class="btn" id="aha">原来是 ISBN，揭晓</button><div class="row"><button class="link" data-shut>先放一放</button></div>`;$('aha').onclick=()=>show(g,true);$('aha').focus()}));
+    card.innerHTML=head+`<h2 id="ct">密码解开了！</h2><div class="isbn">${esc(g.isbn)}</div><p>这串数字，好像印在什么东西的背面……<br>可以先去搜搜看，也可以直接揭晓。</p><button class="btn" id="aha">揭晓</button><div class="row"><button class="link" data-shut>先放一放</button></div>`;$('aha').onclick=()=>show(g,true);$('aha').focus()}));
 }
 /* ---------- 数独 ---------- */
 function sudokuPad(root,q,secret,say,allowSkip,submit){
