@@ -1,9 +1,11 @@
 // 零依赖的小服务器：保存日历、发分享链接、按服务器时间判断哪扇窗能开。
-const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),Core=require('./public/core.js'),{files}=require('./store.js');
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),Core=require('./public/core.js'),{files}=require('./store.js'),{limiter}=require('./limit.js');
 const PUB=path.join(__dirname,'public'),MAX=4.4e6;
 const MIME={'.css':'text/css; charset=utf-8','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png'};
 const token=n=>crypto.randomBytes(n).toString('base64url'),hash=s=>crypto.createHash('sha256').update(s).digest('hex');
-function handler({store,now=()=>new Date()}){
+// ip：怎么认出访客。请求头能伪造，所以默认只信连接本身的地址
+function handler({store,now=()=>new Date(),ip=req=>req.socket?.remoteAddress}){
+  const limit=limiter(store);
   const load=id=>/^[\w-]{22}$/.test(id)?store.load(id):null;
   const owned=async key=>{const[id,secret]=String(key).split('.'),r=await load(id||'');return r&&secret&&crypto.timingSafeEqual(Buffer.from(hash(secret)),Buffer.from(r.key))?[id,r]:null};
   const parsed=(req,T)=>{try{return req.body}catch{throw new Core.Bad(T('内容格式不对','That content couldn\'t be read'))}}; // Vercel 已经读好的请求体
@@ -12,15 +14,18 @@ function handler({store,now=()=>new Date()}){
     const lang=req.headers['x-lang']=='en'?'en':'zh',T=(zh,en)=>Core.say(zh,en,lang);
     const head={'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','Cache-Control':'no-store'};
     const json=(o,s=200)=>{res.writeHead(s,{...head,'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(o))};
+    const busy=s=>{res.setHeader('Retry-After',s);const m=Math.ceil(s/60);json({error:T(`操作太频繁了，请 ${m} 分钟后再试`,`Too many requests. Please try again in ${m} ${m>1?'minutes':'minute'}`)},429)};
     try{
-      const p=decodeURIComponent(new URL(req.url,'http://x').pathname),m=req.method;let k;
+      const p=decodeURIComponent(new URL(req.url,'http://x').pathname),m=req.method,from=ip(req),t=+now();let k,wait;
+      if(p.startsWith('/api/')&&(wait=limit.any(from,t)))return busy(wait);
       if(p=='/api/calendars'&&m=='POST'){
-        const c=Core.clean(await body(req,T),true,lang),id=token(16),secret=token(24);await store.save(id,{key:hash(secret),cal:c});return json({id,key:id+'.'+secret},201);
+        const c=Core.clean(await body(req,T),true,lang);if(wait=await limit.create(from,t))return busy(wait);
+        const id=token(16),secret=token(24);await store.save(id,{key:hash(secret),cal:c});return json({id,key:id+'.'+secret},201);
       }
       if(k=/^\/api\/edit\/([\w.-]+)$/.exec(p)){
         const o=await owned(k[1]);if(!o)return json({error:T('找不到这本日历','This calendar can\'t be found')},404);const[id,r]=o;
         if(m=='GET')return json({id,cal:r.cal});
-        if(m=='PUT'){r.cal=Core.clean(await body(req,T),true,lang);await store.save(id,r);return json({id,key:k[1]})}
+        if(m=='PUT'){if(wait=limit.edit(from,t))return busy(wait);r.cal=Core.clean(await body(req,T),true,lang);await store.save(id,r);return json({id,key:k[1]})}
         if(m=='DELETE'){await store.remove(id);return json({ok:true})}
       }
       if(k=/^\/api\/c\/([\w-]+)(\/solve)?$/.exec(p)){
