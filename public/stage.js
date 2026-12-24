@@ -21,8 +21,8 @@ const $=i=>document.getElementById(i);
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const iconCache={};
 const icon=type=>iconCache[type]||=picture([-4,-4,110,110],ICONS[ICON[type]](BRUSH));
-function sceneArt(theme,n){
-  const c=LOOK[theme],k={...BRUSH,doors:doorsFor(n)};
+function sceneArt(theme,n,tall){
+  const c=LOOK[theme],k={...BRUSH,tall,doors:doorsFor(n)};
   return{c,k,art:(theme=='winter'?winterScene:summerScene)(k,c)};
 }
 // 蜡笔质感的界面：涂色块当背景，歪歪的线框当边框，同样只渲染一次
@@ -30,12 +30,14 @@ const wax=(c,dark,n=34)=>picture([0,0,420,130],`<rect x="-20" y="-20" width="460
 const rough=(c,w)=>picture([0,0,160,160],`<g fill="none" stroke="${c}" stroke-linejoin="round" stroke-linecap="round"><path d="M34 13Q80 9 128 13Q148 16 147 36Q151 80 146 126Q143 147 124 147Q80 150 34 146Q13 144 13 124Q10 80 13 34Q15 14 34 13Z" stroke-width="${w}"/><path d="M30 17Q80 14 131 16Q146 20 144 40Q147 84 143 129" stroke-width="${w*.55}" stroke-opacity=".7"/></g>`);
 const dress=c=>{for(const[k,v]of Object.entries({wax:wax(c.acc,'#5a1420'),honey:wax('#ffdc8a','#d98a2b'),cream:wax('#fffaf0','#ecd9b4',0),'r-ink':rough(INK,9),'r-acc':rough(c.acc,13),'r-line':rough('#b89468',8)}))document.body.style.setProperty('--'+k,`url("${v}")`)};
 const BOX=[0,-300,1600,1480];
-let drawn='';
+let drawn='',last;
+// 画面放大多少；竖屏时露出中间 560 宽
+const zoom=()=>{const m=$('stage'),W=m.clientWidth,H=m.clientHeight,s=Math.max(W/1600,Math.min(H/1000,W/560));return{W,H,s,tall:W/s<760}};
 // days: [{date, open, icon, can, sel}]；同一场景只重画窗户状态
 function drawStage(cal,days){
-  const{theme,n}=cal,key=theme+n,w=$('world');
+  last=[cal,days];const{theme,n}=cal,{tall}=zoom(),key=theme+n+tall,w=$('world');
   if(key!=drawn){
-    drawn=key;const{c,k,art}=sceneArt(theme,n);
+    drawn=key;const{c,k,art}=sceneArt(theme,n,tall);
     for(const[a,v]of[['sky',c.sky],['acc',c.acc],['acc2',c.acc2]])document.body.style.setProperty('--'+a,v);
     dress(c);
     const doors=k.doors.map(([x,y,ww,h],i)=>{
@@ -50,5 +52,5 @@ function drawStage(cal,days){
     const src=d.icon?icon(d.icon):'',box=e.querySelector('.in');if(box.dataset.k!=d.icon){box.dataset.k=d.icon;box.innerHTML=src?`<img alt="" src="${src}">`:''}
   });
 }
-function fit(){const m=$('stage'),W=m.clientWidth,H=m.clientHeight,s=Math.max(W/1600,Math.min(H/1000,W/470));$('world').style.transform=`translate(${(W-1600*s)/2}px,${H-1000*s}px) scale(${s})`}
+function fit(){const{W,H,s,tall}=zoom();if(last&&!drawn.endsWith(tall))drawStage(...last);$('world').style.transform=`translate(${(W-1600*s)/2}px,${H-1000*s}px) scale(${s})`}
 let toastT;function toast(t){$('toast').textContent=t;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),2600)}
