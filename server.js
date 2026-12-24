@@ -1,10 +1,10 @@
 // 零依赖的小服务器：保存日历、发分享链接、按服务器时间判断哪扇窗能开。
-const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),Core=require('./public/core.js'),{files}=require('./store.js'),{limiter}=require('./limit.js'),{stats,newId,same,ID}=require('./stats.js');
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),Core=require('./public/core.js'),{files}=require('./store.js'),{limiter}=require('./limit.js'),{stats,newId,allowed,ID}=require('./stats.js');
 const PUB=path.join(__dirname,'public'),MAX=4.4e6;
 const MIME={'.css':'text/css; charset=utf-8','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png'};
 const token=n=>crypto.randomBytes(n).toString('base64url'),hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 // ip：怎么认出访客。请求头能伪造，所以默认只信连接本身的地址
-function handler({store,now=()=>new Date(),ip=req=>req.socket?.remoteAddress,password=process.env.STATS_PASSWORD}){
+function handler({store,now=()=>new Date(),ip=req=>req.socket?.remoteAddress,password=process.env.STATS_PASSWORD,statsLink}){
   const limit=limiter(store),stat=stats(store);
   const load=id=>ID.test(id)?store.load(id,true):null;
   // 朋友看和拆：同一本一分钟内只读一次存储
@@ -38,8 +38,7 @@ function handler({store,now=()=>new Date(),ip=req=>req.socket?.remoteAddress,pas
         if(k[2]&&m=='POST'){const b=await body(req,T)||{},o=Core.solve(r.cal,today,Number.isInteger(b.day)?b.day:-1,b.answer,b.giveup,lang);return json(o,o.locked?403:200)}
       }
       if(p=='/api/stats'&&m=='POST'){
-        if(!password)return json({error:'还没设置 STATS_PASSWORD'},503);
-        const b=await body(req,T);if(!same(b?.password??'',password)){wait=limit.login(from,t);return wait?busy(wait):json({error:'密码不对'},403)}
+        const b=await body(req,T);if(!allowed(b?.password??'',password,statsLink)){wait=limit.login(from,t);return wait?busy(wait):json({error:'链接或密码不对'},403)}
         return json(await stat.read(t));
       }
       if(p=='/config.js'){res.writeHead(200,{...head,'Content-Type':MIME['.js']});return res.end('window.HOSTED=true')}

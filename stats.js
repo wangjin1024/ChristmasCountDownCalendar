@@ -14,5 +14,7 @@ function stats(store){
     }};
 }
 const sha=s=>crypto.createHash('sha256').update(String(s)).digest();
-const same=(a,b)=>crypto.timingSafeEqual(sha(a),sha(b));
-module.exports={stats,newId,same,ID};
+// 专属链接里那串随机字符的 SHA-256。原文有 144 位随机数，从这里反推不出来；要换链接就换这一行
+const LINK='6ff868dd2019729dab64d312456b2558143f0e77fa9e8589e16c3e57aa771313';
+const allowed=(input,password,link=LINK)=>[link&&Buffer.from(link,'hex'),password&&sha(password)].some(h=>h&&crypto.timingSafeEqual(sha(input),h));
+module.exports={stats,newId,allowed,ID};
