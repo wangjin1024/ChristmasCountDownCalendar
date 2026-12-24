@@ -141,3 +141,6 @@ input[type=date]::-webkit-date-and-time-value{margin:0;text-align:start}
 body:not(.view) #foot{justify-content:flex-end;padding-right:12px}#lang{background-color:#fffaf0;min-height:44px;padding:0 14px}
 .f>span,.modes b,.btn{text-wrap:balance}
 :lang(en) h1{font-size:clamp(24px,3vw,38px)}:lang(en) #basics .pair.wide{grid-template-columns:minmax(0,1fr)}
+
+/* 手机上窗户小，点到窗边也算 */
+@media(pointer:coarse){.door::after{content:'';position:absolute;inset:-9px}}

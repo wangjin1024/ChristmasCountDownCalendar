@@ -14,16 +14,18 @@ function counter(max,ms){
     let e=m.get(k);if(!e||t>=e.end)m.set(k,e={n:0,end:t+ms});return ++e.n>max?Math.ceil((e.end-t)/1000):0};
 }
 function limiter(store){
-  const all=counter(120,MIN),edit=counter(30,10*MIN),burst=counter(CREATE,HOUR);
+  const all=counter(120,MIN),edit=counter(30,10*MIN),login=counter(10,10*MIN),burst=counter(CREATE,HOUR),made=new Map(); // made：还没写进存储的新建时间
   return{
     any:(ip,t)=>all(who(ip),t),
     edit:(ip,t)=>edit(who(ip),t),
-    // 新建要占存储，再记一份在存储里，换了实例也算数。只存 IP 的哈希；编号不是 22 位，当不了日历打开
+    login:(ip,t)=>login(who(ip),t),
+    // 一小时内做到第 3 本，才在存储里也记一份，换了实例也算数；一般人只做一两本，不多占写入额度。只存 IP 的哈希；编号不是 22 位，当不了日历打开
     async create(ip,t){
       const k=who(ip),wait=burst(k,t);if(wait)return wait;
       const id='limit-'+crypto.createHmac('sha256',process.env.BLOB_READ_WRITE_TOKEN||'local').update(k).digest('hex').slice(0,32);
       try{const a=((await store.load(id))?.at||[]).filter(x=>t-x<HOUR);if(a.length>=CREATE)return Math.ceil((a[0]+HOUR-t)/1000);
-        await store.save(id,{at:[...a,t]})}catch(e){console.error('limit',e)} // 计数出错不挡正常用户
+        const mine=[...(made.get(k)||[]).filter(x=>t-x<HOUR),t],now=[...a,...mine];
+        if(now.length<3){if(made.size>5000)made.clear();made.set(k,mine)}else{made.delete(k);await store.save(id,{at:now})}}catch(e){console.error('limit',e)} // 计数出错不挡正常用户
       return 0;
     }};
 }
