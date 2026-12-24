@@ -30,8 +30,13 @@ test('服务器：创建、锁定、过了零点解锁、编辑、删除',async(
     assert.equal((await j(`/api/c/${id}/solve`,'POST',{day:1,answer:''}))[1].gift.title,'《小王子》');
     assert.equal((await j('/api/edit/'+id+'.wrong'))[0],404);
     const e=sample();e.to='新名字';assert.equal((await j('/api/edit/'+key,'PUT',e))[0],200);assert.equal((await j('/api/c/'+id))[1].to,'新名字');
-    const raw=await fetch(u+'/..%2fserver.js');assert.equal(raw.status,404);assert.ok((await(await fetch(u+'/c/'+id)).text()).includes('HOSTED'));
+    const raw=await fetch(u+'/..%2fserver.js');assert.equal(raw.status,404);assert.equal((await fetch(u+'/c/'+id)).status,200);assert.match(await(await fetch(u+'/config.js')).text(),/HOSTED/);
     assert.match((await fetch(u+'/style.css')).headers.get('content-type'),/css/);
     assert.equal((await j('/api/edit/'+key,'DELETE'))[0],200);assert.equal((await j('/api/c/'+id))[0],404);
   }finally{s.close();s.closeAllConnections();fs.rmSync(dir,{recursive:true})}
+});
+test('Vercel Blob 存储：私有、不走缓存、能改能删',async()=>{
+  const m=new Map(),seen=[];const sdk={async get(p,o){seen.push(o);return m.has(p)?{stream:new Blob([m.get(p)]).stream()}:null},async put(p,b,o){seen.push(o);m.set(p,b)},async del(p){m.delete(p)}};
+  const s=require('../store.js').blob(sdk);assert.equal(await s.load('a'),null);await s.save('a',{x:1});assert.deepEqual(await s.load('a'),{x:1});await s.remove('a');assert.equal(await s.load('a'),null);
+  assert.ok(seen.every(o=>o.access=='private'));assert.equal(seen[0].useCache,false);
 });

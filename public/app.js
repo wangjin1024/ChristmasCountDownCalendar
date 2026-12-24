@@ -65,7 +65,7 @@ function make(){
 async function shrink(file){
   const u=URL.createObjectURL(file);
   try{const im=new Image();im.src=u;await im.decode();
-    for(const[m,q]of[[1200,.82],[900,.75],[700,.65]]){const s=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,im.width*s);c.height=Math.max(1,im.height*s);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);const d=c.toDataURL('image/jpeg',q);if(d.length<6e5)return d}
+    for(const[m,q]of[[1200,.82],[900,.75],[700,.65]]){const s=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,im.width*s);c.height=Math.max(1,im.height*s);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);const d=c.toDataURL('image/jpeg',q);if(d.length<4.8e5)return d}
     throw 0}finally{URL.revokeObjectURL(u)}
 }
 $('panel').addEventListener('input',e=>{const t=e.target,k=t.dataset.k;

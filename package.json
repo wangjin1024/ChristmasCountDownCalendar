@@ -2,6 +2,14 @@
   "name": "christmas-countdown-calendar",
   "version": "0.1.0",
   "private": true,
-  "scripts": { "start": "node server.js", "test": "node --test test/*.test.js" },
-  "engines": { "node": ">=20" }
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "@vercel/blob": "3.0.1"
+  }
 }

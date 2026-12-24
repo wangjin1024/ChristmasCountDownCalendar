@@ -73,7 +73,7 @@ function cleanDay(d){
   d=d&&typeof d=='object'?d:{};if(!MODES[d.type])return{};
   const old={title:'sudoku',isbn:'sudoku',cipher:'sudoku',scramble:'scratch'},m=old[d.mode]||d.mode,o={type:d.type,mode:MODES[d.type].includes(m)?m:'direct'};
   for(const[k,n]of Object.entries(FIELDS[d.type]))o[k]=str(d[k],n);
-  if(['photo','book'].includes(d.type)&&typeof d.img=='string'&&d.img.length<1.4e6&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d.img))o.img=d.img;
+  if(['photo','book'].includes(d.type)&&typeof d.img=='string'&&d.img.length<6.5e5&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d.img))o.img=d.img;
   if(d.type=='book')o.level=['easy','mid','hard'].includes(d.level)?d.level:'mid';
   if(d.type=='photo')o.size=d.size==4?4:3;
   return o;

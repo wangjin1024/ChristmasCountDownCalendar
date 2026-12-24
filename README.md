@@ -8,7 +8,11 @@
 
 ## 🚀 运行
 
-需要 Node.js 20 或更新版本，不用安装任何依赖。
+需要 Node.js 22。
+
+```bash
+npm install
+```
 
 ```bash
 npm start
@@ -19,6 +23,14 @@ npm start
 ```bash
 npm test
 ```
+
+### 部署到 Vercel
+
+1. 在 Vercel 导入这个 GitHub 仓库，设置保持默认。
+2. 在项目的 Storage 里新建一个 Blob 存储，访问方式选 **Private**，连接到这个项目。
+3. 重新部署一次，让存储设置生效。
+
+`vercel.json` 已经写好路由。没有连接 Blob 时页面能打开，但不能生成分享链接。
 
 直接用浏览器打开 `public/index.html` 是试玩版：可以制作和预览，不能生成链接。
 
@@ -91,12 +103,14 @@ npm test
 | 文件 | 作用 |
 | --- | --- |
 | `server.js` | 保存日历、生成链接、按日期放行 |
+| `store.js` | 存储：本机用文件夹，Vercel 上用私有 Blob |
+| `api/index.js`、`vercel.json` | Vercel 的入口和路由 |
 | `public/core.js` | 日期、出题和判题的规则，浏览器和服务器共用 |
 | `public/scene.js` | 用代码画的场景和图标 |
 | `public/stage.js` | 房子和窗户 |
 | `public/puzzles.js` | 礼物卡片和谜题 |
 | `public/app.js` | 制作页、预览和收礼物的流程 |
 
-上线前要注意：服务器需要能长期保存 `data/` 的磁盘，并在前面加上 HTTPS 和访问频率限制。
+正式公开前，最好再加上访问频率限制。每本日历连同照片最多约 4 MB，照片会自动压缩。
 
 `public/vendor/qrcode.js` 来自 qrcode-generator（MIT 许可）。
