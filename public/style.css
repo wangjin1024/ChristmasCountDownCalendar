@@ -127,3 +127,7 @@ input[type=date]::-webkit-date-and-time-value{margin:0;text-align:start}
 @media(max-width:860px){body.quick:not(.view) #stage{height:36vh;min-height:270px}}
 .quick:not(.q8) .nav{position:sticky;bottom:0;z-index:2;margin:auto -22px 0;padding:10px 22px;background:#fffaf0;border-top:2px solid var(--line)}.quick:not(.q8) #editor{flex:1;grid-template-rows:auto;align-content:start;padding-bottom:0}
 @media(max-width:860px){.quick:not(.view) main{min-height:100dvh;display:flex!important;flex-direction:column}.quick #panel{flex:1}.quick:not(.q8) .nav{margin:0 -16px;padding:10px 16px}}
+
+/* 选地点 */
+.find{display:flex;gap:8px}.find .btn{padding:0 16px;flex:none}#found:empty{display:none}#found button{flex-wrap:wrap;gap:0 10px}#found span{flex:1 0 100%;font-size:14px}#found b{white-space:normal}
+#map-box{height:230px;isolation:isolate;border:3px solid var(--line);border-radius:12px;background:#e8efe9;display:grid;place-items:center;font:14px/1.3 sans-serif}#map-box.leaflet-container{display:block}.pin img{width:52px;height:52px}

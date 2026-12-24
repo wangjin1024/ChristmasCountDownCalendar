@@ -39,12 +39,12 @@ const QUICK=[
   ['photo','哪张照片，你一看就会笑？','会切成拼图，TA 拼好才看得到',(f,p)=>p('选一张照片')+f('text','背后的故事（可选）','那天发生了什么',{area:1})],
   ['music','哪首歌，想让 TA 也听听？','只写歌名就行',f=>f('title','歌名','例如：遇见')+f('link','歌曲链接（可选，填了会变成神秘的码）','粘贴 Spotify 或其他音乐链接',{at:'type="url" inputmode="url"'})],
   ['book','哪本书，你想塞到 TA 手里？','只写书名就行',f=>f('title','书名','例如：小王子')+f('isbn','ISBN（可选，填了会变成数独）','书背面条码下的 13 位数字',{at:'inputmode="numeric"'})],
-  ['place','哪个地方，对你们很特别？','点一个，或者自己写',f=>picks('place','title')+f('title','地点','例如：海边那家咖啡馆')+f('text','说说那里（可选）','具体在哪里，发生过什么',{area:1})],
+  ['place','选一个地方，让 TA 去打卡','TA 只看到线索，走到那里才揭晓',f=>placeHTML()+f('title','地点名字（到了才显示）','搜到后会自动填')+'<div class="f"><span>给 TA 的线索</span></div>'+picks('place','hint')+f('hint','也可以自己写线索','例如：我们第一次一起看海的地方')+f('text','到了以后告诉 TA（可选）','一段回忆，或者：礼物藏在长椅下面',{area:1})],
   ['truth','说一句真心话','选一个话题，写下你的回答',f=>picks('truth','title')+f('title','话题','也可以自己写一个')+f('text','你的真心话','写给 TA 看的，放心说',{area:1})],
   ['plan','明年想和 TA 一起做什么？','点一个，或者自己写',f=>picks('plan','title')+f('title','约定','例如：一起去看日出')],
   ['bless','最后一天，送 TA 一句祝福','点一个直接用，也可以改几个字',f=>picks('bless','text')+f('text','祝福','愿你……',{area:1})]];
 const quick=()=>cal.quick!=null;
-const presets=()=>[...QUICK.map(([type])=>({type,mode:type=='photo'?'jigsaw':'scratch',size:3,...(type=='truth'?{title:PICK.truth[0]}:{})})),{}];
+const presets=()=>[...QUICK.map(([type])=>({type,mode:type=='photo'?'jigsaw':type=='place'?'checkin':'scratch',size:3,...(type=='place'?{radius:300}:{}),...(type=='truth'?{title:PICK.truth[0]}:{})})),{}];
 const written=()=>cal.days.some(d=>d.img||d.text||d.link||d.isbn||d.title&&d.type!='truth');
 function startQuick(){cal={...cal,n:7,days:presets(),quick:0};kept={};sel=0;save();make()}
 function step(n){cal.quick=Math.max(0,Math.min(8,n));sel=Math.max(0,Math.min(6,cal.quick-1));save();show();$('panel').scrollTop=0;scrollTo(0,0);$('q-t')?.focus({preventScroll:true})}
@@ -55,7 +55,7 @@ function quickEditor(){
   if(n==8){
     const left=dates().filter((_,i)=>Core.missing(cal.days[i])).length;
     $('editor').innerHTML=`<h2 id="q-t" tabindex="-1">${left?`还差 ${left} 天`:'都写好啦'}</h2><p class="tip">${left?'点一下没写的那天，补上就能生成':'可以先预览，也可以直接生成链接发给 TA'}</p><div class="sum">${dates().map((x,i)=>{const e=cal.days[i],m=Core.missing(e);return`<button type="button" data-day="${i}"><img alt="" src="${icon(e.type)}"><b>${Core.short(x)}</b><span class="${m?'todo':''}">${m||esc(e.title||e.text||TYPE[e.type])}</span></button>`}).join('')}</div><div class="row nav"><button type="button" class="link" id="q-back">上一步</button><button type="button" class="link" id="q-leave">去细调每一天</button></div>`;return}
-  const[type,ask,tip,form]=QUICK[sel],F=Core.FIELDS[type];
+  const[type,ask,tip,form]=QUICK[sel],F=Core.FIELDS[type];if(type=='place'&&d.mode!='checkin')Object.assign(d,{mode:'checkin',radius:300});
   $('editor').innerHTML=`<div class="dots" role="img" aria-label="第 ${n} 天，共 7 天">${QUICK.map((_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div><div class="ask"><img alt="" src="${icon(type)}"><div><small>${Core.short(dates()[sel])}</small><h2 id="q-t" tabindex="-1">${ask}</h2><p class="tip">${tip}</p></div></div>${form((k,l,p,o)=>field(k,l,p,{max:F[k],...o}),photo)}${nav(n==7?'写好了':'下一个')}`;
 }
 /* ---------- 制作 ---------- */
@@ -70,9 +70,8 @@ function strip(){
 const field=(k,label,ph,o={})=>`<label class="f" for="d-${k}"><span>${label}</span>${o.area?`<textarea autocomplete="off" id="d-${k}" data-k="${k}" rows="3" maxlength="${o.max}" placeholder="${ph}">${esc(cal.days[sel][k])}</textarea>`:`<input autocomplete="off" id="d-${k}" data-k="${k}" maxlength="${o.max}" placeholder="${ph}" value="${esc(cal.days[sel][k])}" ${o.at||''}>`}</label>`;
 const photo=l=>{const d=cal.days[sel];return`<div class="up">${d.img?`<img alt="已上传" src="${esc(d.img)}">`:''}<label class="btn ghost" for="d-img">${d.img?'换一张':l}<input type="file" id="d-img" accept="image/*"></label></div>`};
 function editor(){
-  if(quick())return quickEditor();
+  if(quick()){quickEditor();return openMap()}
   const d=cal.days[sel],t=d.type,F=Core.FIELDS[t]||{},f=(k,l,p,o)=>field(k,l,p,{max:F[k],...o});
-  const spot=()=>`${f('spot','位置','贴经纬度，例如 1.2868, 103.8545')}<div class="row where"><button type="button" class="btn ghost" id="mine">用我现在的位置</button><a class="link" id="map" target="_blank" rel="noopener noreferrer" hidden>在地图上核对</a></div><p class="tip">在手机的 Google 地图上长按那个地方，再复制搜索框里的数字，贴到上面。</p>`;
   const forms={
     photo:()=>photo('上传照片')+f('title','照片的名字','例如：海边那天')+f('text','想说的话','背后的故事',{area:1}),
     book:()=>f('title','书名','例如：小王子')+f('author','作者','解开后才会显示')+f('isbn','ISBN（数独密码的谜底）','书背面条码下的 13 位数字',{at:'inputmode="numeric"'})+f('link','豆瓣链接（可选）','不填就用 ISBN 自动找',{at:'type="url" inputmode="url"'})+f('hint','小提示（可选）','别说破这是一本书')+f('text','推荐理由','为什么想送给 TA',{area:1})+photo('上传封面（可选）'),
@@ -80,18 +79,29 @@ function editor(){
     truth:()=>picks('truth','title')+f('title','话题','选一个，或者自己写')+f('text','你的真心话','写给 TA 看的，放心说',{area:1}),
     bless:()=>picks('bless','text')+f('text','写一段祝福','愿你……',{area:1}),
     plan:()=>picks('plan','title')+f('title','约定或愿望','例如：一起去看日出')+f('when','什么时候','例如：明年春天')+f('text','想说的话','我负责闹钟，你负责早餐',{area:1}),
-    place:()=>f('title','这是哪里','例如：第一次见面的咖啡馆')+spot()+f('hint','给朋友的线索（猜出去哪里）','例如：我们第一次一起看海的地方',{area:1})+f('text','到了以后告诉 TA','一段回忆，或者：礼物藏在左边第二张长椅下面',{area:1})+photo('上传照片（可选）')};
+    place:()=>f('title','这是哪里','例如：第一次见面的咖啡馆')+placeHTML()+f('spot','位置（也可以直接贴经纬度）','例如 1.2868, 103.8545')+f('hint','给朋友的线索（猜出去哪里）','例如：我们第一次一起看海的地方',{area:1})+f('text','到了以后告诉 TA','一段回忆，或者：礼物藏在左边第二张长椅下面',{area:1})+photo('上传照片（可选）')};
   $('editor').innerHTML=`<div class="row head"><h2>${Core.short(dates()[sel])}送什么？</h2>${t?'<button type="button" class="link" id="wipe">清空这一天</button>':''}</div><div class="types">${Object.keys(TYPE).map(k=>`<button type="button" data-type="${k}" aria-pressed="${k==t}"><img alt="" src="${icon(k)}">${TYPE[k]}</button>`).join('')}</div>`+(t?forms[t]()+`<h3>朋友怎么打开它？</h3><div class="modes">${Core.MODES[t].map(m=>`<button type="button" data-mode="${m}" aria-pressed="${m==d.mode}"><b>${MODE[m][0]}</b><span>${MODE[m][1]}</span></button>`).join('')}</div>${d.mode=='jigsaw'?`<div class="seg" role="group" aria-label="拼图块数">${[3,4].map(n=>`<button type="button" data-size="${n}" aria-pressed="${(d.size||3)==n}">${n*n} 块</button>`).join('')}</div>`:''}${d.mode=='sudoku'?`<div class="seg" role="group" aria-label="数独难度">${[['easy','简单'],['mid','中等'],['hard','困难']].map(([k,t])=>`<button type="button" data-level="${k}" aria-pressed="${(d.level||'mid')==k}">${t}</button>`).join('')}</div>`:''}${d.mode=='checkin'?`<div class="seg" role="group" aria-label="离多近算到">${[[100,'100 米内'],[300,'300 米内'],[1000,'1 公里内']].map(([k,t])=>`<button type="button" data-radius="${k}" aria-pressed="${(d.radius||100)==k}">${t}</button>`).join('')}</div><div class="seg" role="group" aria-label="去不了怎么办">${[[0,'必须到现场'],[1,'去不了也能看']].map(([k,t])=>`<button type="button" data-skip="${k}" aria-pressed="${!!d.skip==!!k}">${t}</button>`).join('')}</div>`:''}<div class="row"><p id="miss" role="status"></p><button type="button" class="btn ghost" id="try">试玩这一天</button></div>`:'<p class="tip">先选一种礼物，再填内容。</p>');
-  status();
+  status();openMap();
 }
 function status(){const m=Core.missing(cal.days[sel]);if($('miss')){$('miss').textContent=m;$('try').disabled=!!m}
-  if($('map')){const u=mapLink(cal.days[sel].spot);$('map').hidden=!u;if(u)$('map').href=u}}
+  if($('map')){const u=mapLink(cal.days[sel].spot);$('map').hidden=!u;if(u)$('map').href=u;showSpot(cal.days[sel].spot)}}
 function touch(){
   // 快速版里填了链接或 ISBN，就自动换成对应的谜题
   if(quick()){const d=cal.days[sel];if(d.type=='music')d.mode=d.link?'code':'scratch';if(d.type=='book')d.mode=d.isbn?'sudoku':'scratch'}
   document.querySelectorAll('[data-fill]').forEach(b=>b.setAttribute('aria-pressed',cal.days[sel][b.dataset.fill]==b.textContent));
   save();makeStage();strip();status()}
 function show(){const b=document.body.classList;b.toggle('quick',quick());b.toggle('q0',cal.quick===0);b.toggle('q8',cal.quick===8);strip();editor();makeStage()}
+// 记下选好的位置；name 是搜到的名字
+function setSpot([a,b],name){const d=cal.days[sel];d.spot=`${a.toFixed(5)}, ${b.toFixed(5)}`;if($('d-spot'))$('d-spot').value=d.spot;if(name){d.title=name.slice(0,60);$('d-title').value=d.title}touch()}
+const openMap=()=>{if($('map-box'))mountMap(cal.days[sel].spot,p=>setSpot(p))};
+let found=[];
+async function find(){
+  const q=$('find').value.trim(),go=$('find-go'),box=$('found');if(!q)return $('find').focus();
+  go.disabled=true;box.innerHTML='<p class="tip">正在找……</p>';
+  try{found=await searchPlace(q);if(!box.isConnected)return;box.innerHTML=found.length?found.map((x,i)=>`<button type="button" data-found="${i}"><b>${esc(x.name)}</b><span>${esc(x.full)}</span></button>`).join(''):'<p class="tip">没找到。换个名字，或者直接在地图上点一下</p>'}
+  catch{box.innerHTML='<p class="tip">搜索暂时用不了，可以直接在地图上点一下</p>'}
+  go.disabled=false;
+}
 function pick(i){if(quick())return step(i+1);sel=i;show()}
 function basics(){
   $('to').value=cal.to;$('from').value=cal.from;$('start').value=cal.start;
@@ -115,13 +125,15 @@ $('panel').addEventListener('change',async e=>{const t=e.target;
   if(t.id=='d-img'&&t.files[0]){const i=sel;try{cal.days[i].img=await shrink(t.files[0])}catch{return toast('这张图片打不开，换一张试试')}save();if(i==sel)editor();makeStage();strip();return}
   if(t.id=='start'){if(Core.isDate(t.value)){cal.start=t.value;save();show()}return}
   if(['theme','n'].includes(t.name)){cal[t.name]=t.name=='n'?+t.value:t.value;if(sel>=cal.n)sel=0;save();show()}});
-$('panel').addEventListener('keydown',e=>{if(e.key=='Enter'&&!e.isComposing&&quick()&&e.target.matches('input:not([type=file])')){e.preventDefault();$('q-next')?.click()}});
+$('panel').addEventListener('keydown',e=>{if(e.key=='Enter'&&!e.isComposing&&e.target.id=='find'){e.preventDefault();return find()}if(e.key=='Enter'&&!e.isComposing&&quick()&&e.target.matches('input:not([type=file])')){e.preventDefault();$('q-next')?.click()}});
 $('panel').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=cal.days[sel],x=b.dataset;
   if(x.day)return pick(+x.day);
+  if(b.id=='find-go')return find();
+  if(x.found){const p=found[x.found];$('found').innerHTML='';setSpot([p.lat,p.lng],p.name);return showSpot(d.spot,true)}
   if(x.fill){d[x.fill]=b.textContent;$('d-'+x.fill).value=d[x.fill];return touch()}
   if(b.id=='q-back')return step(cal.quick-1);
   if(b.id=='q-skip')return step(cal.quick+1);
-  if(b.id=='q-next'){const m=cal.quick?Core.missing(d):cal.to.trim()?'':'写上朋友的名字吧';if(m){toast(m);return(cal.quick?$('editor').querySelector('[data-k]'):$('to')).focus()}return step(cal.quick+1)}
+  if(b.id=='q-next'){const m=cal.quick?Core.missing(d):cal.to.trim()?'':'写上朋友的名字吧';if(m){toast(m);return(cal.quick?$('editor').querySelector(d.type=='place'&&!d.spot?'#find':'[data-k]'):$('to')).focus()}return step(cal.quick+1)}
   if(b.id=='q-leave'){delete cal.quick;if(!written())cal.days=blank().days;save();return make()}
   if(b.id=='quick'){if(written()&&x.sure!='1'){x.sure='1';const old=b.textContent;b.textContent='会盖掉现在的内容，再点一次';setTimeout(()=>{x.sure='';b.textContent=old},3500);return}return startQuick()}
   if(x.type){if(x.type!=d.type){// 换类型就是空白表单；换回来时还能找回这一天刚才填的
@@ -129,7 +141,7 @@ $('panel').addEventListener('click',async e=>{const b=e.target.closest('button')
   if(x.mode||x.size||x.level){if(x.mode)d.mode=x.mode;else if(x.level)d.level=x.level;else d.size=+x.size;save();editor();touch();$('editor').querySelector(x.mode?`[data-mode=${x.mode}]`:x.level?`[data-level=${x.level}]`:`[data-size="${x.size}"]`).focus();return}
   if(x.radius||x.skip){if(x.radius)d.radius=+x.radius;else d.skip=x.skip=='1';editor();touch();$('editor').querySelector(x.radius?`[data-radius="${x.radius}"]`:`[data-skip="${x.skip}"]`).focus();return}
   if(b.id=='wipe'){if(x.sure!='1'){x.sure='1';b.textContent='确定清空？再点一次';return}for(const t in TYPE)delete kept[sel+t];cal.days[sel]={};editor();touch();toast(Core.short(dates()[sel])+'已清空');return}
-  if(b.id=='mine'){b.disabled=true;b.textContent='正在定位……';try{const p=await whereAmI();d.spot=`${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;if(p.acc>200)toast('定位不太准，请在地图上核对一下')}catch(e){toast(e.message)}if(cal.days[sel]==d)editor();touch();return}
+  if(b.id=='mine'){b.disabled=true;b.textContent='正在定位……';try{const p=await whereAmI();d.spot=`${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;if(cal.days[sel]==d){setSpot([p.lat,p.lng]);showSpot(d.spot,true)}else save();if(p.acc>200)toast('定位不太准，请在地图上核对一下')}catch(e){toast(e.message)}b.disabled=false;b.textContent='用我现在的位置';return}
   if(b.id=='try'){const c={...cal,days:cal.days.slice(0,cal.n)},i=sel,date=dates()[i];return play({puzzle:Core.view(c,date,'try').days[i].puzzle,date,fake:fakeAt(d),ask:async(a,g)=>Core.solve(c,date,i,a,g)})}
   if(b.id=='preview')return preview();
   if(b.id=='demo'||b.id=='clear'){if(cal.days.some(d=>d.type)&&x.sure!='1'){x.sure='1';const old=b.textContent;b.textContent='会盖掉现在的内容，再点一次';setTimeout(()=>{x.sure='';b.textContent=old},3500);return}cal=b.id=='demo'?await sample():blank();kept={};sel=0;save();make();return}

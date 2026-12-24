@@ -79,7 +79,7 @@ function sudoku(isbn,level,seed){
 // 检查一天的内容；返回缺少的东西，空字符串表示填好了
 function missing(d){
   if(!d||!MODES[d.type])return'还没选礼物';
-  const need=[...NEED[d.type]];if(d.mode=='sudoku')need.push('isbn');if(d.mode=='code')need.push('link');if(d.mode=='checkin')need.push('spot','hint');
+  const need=[...NEED[d.type]];if(d.mode=='sudoku')need.push('isbn');if(d.mode=='code')need.push('link');if(d.mode=='checkin'){need.unshift('spot');need.push('hint')}
   for(const k of need)if(!d[k])return'还缺'+(SAY[d.type]?.[k]||LABEL[k]);
   if(d.spot&&!geo(d.spot))return'看不懂这个位置，请贴经纬度';
   if(d.isbn&&!isbn13(d.isbn))return'ISBN 不对，请核对一下';
