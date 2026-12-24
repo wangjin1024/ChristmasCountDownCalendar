@@ -16,13 +16,14 @@ const $=i=>document.getElementById(i),K='stats-pw';
 async function load(pw){
   $('err').textContent='正在数……';
   try{const r=await fetch('/api/stats',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})}),o=await r.json();
-    if(!r.ok){sessionStorage.removeItem(K);$('f').hidden=false;$('err').textContent=o.error;return}
-    sessionStorage.setItem(K,pw);$('err').textContent='';$('f').hidden=true;$('out').hidden=false;
+    if(!r.ok){localStorage.removeItem(K);$('f').hidden=false;$('err').textContent=o.error;return}
+    localStorage.setItem(K,pw);$('err').textContent='';$('f').hidden=true;$('out').hidden=false;
     $('total').textContent=o.total+' 本';$('today').textContent=o.days[0].n+' 本';
     $('days').replaceChildren(...o.days.map(d=>{const t=document.createElement('tr');if(!d.n)t.className='z';for(const x of[`${+d.date.slice(5,7)}月${+d.date.slice(8)}日`,d.n])t.insertCell().textContent=x;return t}));
     $('note').textContent=`存储用了 ${(o.bytes/1e6).toFixed(1)} MB。数字每 5 分钟更新一次，日期按新加坡时间，删掉的日历不算。`;
   }catch{$('f').hidden=false;$('err').textContent='网络不太好，再试一次'}
 }
 $('f').onsubmit=e=>{e.preventDefault();load($('pw').value)};
-const pw=sessionStorage.getItem(K);if(pw)load(pw);
+// 专属链接：#后面那串不会发给服务器日志；打开过一次，这台设备就记住了
+const pw=location.hash.slice(1)||localStorage.getItem(K);if(pw)load(pw);
 </script></body></html>

@@ -87,7 +87,8 @@ test('省额度：做一本写一次，朋友来一次读一次，没改动不�
   assert.equal((await call('/api/edit/'+a.key,'PUT',sample())).s,200);assert.equal(count.save,1);
   await call('/api/edit/'+a.key,'PUT',{...sample(),to:'新名字'});assert.equal(count.save,2);assert.equal((await call('/api/c/'+a.id)).b.to,'新名字');
   m.set('A'.repeat(22),m.get(a.id));m.set('limit-x',{});
-  assert.equal((await call('/api/stats','POST',{password:'x'})).s,403);assert.equal((await call('/api/stats','POST',{})).s,403);assert.equal((await call('/api/stats','POST',{password:''},handler({store,password:''}))).s,503);
+  assert.equal((await call('/api/stats','POST',{password:'x'})).s,403);assert.equal((await call('/api/stats','POST',{})).s,403);for(const password of['',undefined])assert.equal((await call('/api/stats','POST',{password:password??'x'},handler({store,password}))).s,403);
+  const link=require('crypto').createHash('sha256').update('secret-link').digest('hex'),hl=handler({store,now:()=>now,password:'',statsLink:link});assert.equal((await call('/api/stats','POST',{password:'secret-link'},hl)).s,200);assert.equal((await call('/api/stats','POST',{password:link},hl)).s,403);count.names=0;
   let s=await st();assert.deepEqual([s.total,s.days[0].n,s.days[11].n],[2,1,1]);assert.ok(!/小鱼|名字|秘密/.test(JSON.stringify(s)));
   await call('/api/stats','POST',{password:'pw'});assert.equal(count.names,1);
   await call('/api/edit/'+a.key,'DELETE');assert.equal((await call('/api/c/'+a.id)).s,404);assert.equal((await st()).total,1);
