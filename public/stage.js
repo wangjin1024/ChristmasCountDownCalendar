@@ -1,7 +1,8 @@
 // 舞台：把场景画成房子，窗户是按钮。只负责显示，不管规则。
 const ICON={photo:'photo',book:'book',music:'song',bless:'thanks',plan:'moment',place:'place',truth:'truth'};
 const TYPE={photo:'照片',book:'书',music:'音乐',bless:'祝福',plan:'约定',place:'地点',truth:'真心话'};
-const calName=c=>`给${c.to||'朋友'}的新年倒数日历`;
+// 下半年做的是迎接下一年，上半年就是当年
+const calName=c=>{const e=Core.addDays(c.start,c.n-1),y=+e.slice(0,4)+(+e.slice(5,7)>6);return`给${c.to||'朋友'}的${y}新年倒数日历`};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const $=i=>document.getElementById(i);
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;

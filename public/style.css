@@ -14,7 +14,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 450px;height:100%}
 header{position:absolute;inset:0 0 auto;padding:clamp(10px,1.8vh,22px) 12px 0;text-align:center;pointer-events:none;z-index:2}
 header>div{display:inline-block}
 .crayon header>div{padding:9px 26px 10px;background:#fffaf0;color:var(--ink);border:3px solid var(--ink);border-radius:24px 18px 28px 16px/18px 26px 16px 24px}
-h1{margin:0;font-size:clamp(28px,4vw,46px);line-height:1.2;font-weight:inherit}header p{margin:5px 0 0;font-size:16px}
+h1{margin:0;text-wrap:balance;font-size:clamp(24px,4vw,46px);line-height:1.2;font-weight:inherit}header p{margin:5px 0 0;font-size:16px}
 .door{position:absolute;padding:0;border:0;background:none;perspective:520px}
 .in{position:absolute;inset:0;background:radial-gradient(circle at 50% 60%,#fff6cf,#ffd36e 75%,#f5b04a);display:grid;place-items:center;overflow:hidden}.in img{width:88%;max-height:86%}
 .open .in{box-shadow:0 0 34px 8px #ffdf8a99}

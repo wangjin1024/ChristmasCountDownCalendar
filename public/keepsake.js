@@ -4,7 +4,7 @@ const loadImg=src=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(i
 // 图片和字体只准备一次，返回 {long(), grid()}，各画出一张 JPEG 的 data URL
 async function keepsake(c,gifts){
   const FONT='"Xiaolai SC","Yuanti SC","PingFang SC","Microsoft YaHei",sans-serif',SUB='#75594b';
-  const all=JSON.stringify([c,gifts.map(g=>({...g,img:''}))])+'给朋友的新年倒数日历来自礼物每一天都是你月到约定照片书音乐祝福地点真心话想听扫一扫0123456789年·—…';
+  const all=JSON.stringify([c,gifts.map(g=>({...g,img:''}))])+'给朋友的新年倒数日历来自礼物每一天都是你月到约定照片书音乐祝福地点真心话想听扫一扫0123456789JANFEBMRPYULGSOCTVD年·—…';
   await Promise.race([document.fonts.load('30px "Xiaolai SC"',all).catch(()=>{}),new Promise(r=>setTimeout(r,8000))]);
   const{c:look,k,art}=sceneArt(c.theme,c.n),n=k.doors.length;
   const[scene,frame,cream,wax_,icons,photos,leaves]=await Promise.all([
@@ -35,15 +35,16 @@ async function keepsake(c,gifts){
       const s=Math.min(w*.88,h*.86);g.drawImage(icons[i],x+(w-s)/2,y+(h-s)/2,s,s);const o=w/2*.47;
       g.save();g.translate(x,y);g.scale(-1,1);g.drawImage(leaves[i][0],0,0,o,h);g.restore();g.save();g.translate(x+w,y);g.scale(-1,1);g.drawImage(leaves[i][1],-o,0,o,h);g.restore()});
     g.restore()};
-  // 日期圆点
-  const badge=(i,x,y)=>{g.save();g.beginPath();g.arc(x,y,42,0,7);g.clip();g.drawImage(wax_,x-52,y-52,336,104);g.restore();g.beginPath();g.arc(x,y,42,0,7);g.lineWidth=5;g.strokeStyle=INK;g.stroke();
-    put([{text:String(+Core.addDays(c.start,i).slice(8)),size:44,color:'#fff',h:60}],x,y-30,'center')};
+  // 角上的日期签，例如 DEC 25；(x,y) 是左边中点
+  const MONTH=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  const badge=(i,x,y)=>{const d=Core.addDays(c.start,i),t=`${MONTH[+d.slice(5,7)-1]} ${+d.slice(8)}`,h=64;font(40);const w=g.measureText(t).width+44,shape=()=>{g.beginPath();g.roundRect?g.roundRect(x,y-h/2,w,h,20):g.rect(x,y-h/2,w,h)};
+    g.save();shape();g.clip();g.fillStyle=look.acc;g.fill();g.drawImage(wax_,x-20,y-52,336,104);g.restore();shape();g.lineWidth=5;g.strokeStyle=INK;g.stroke();put([{text:t,size:40,color:'#fff',h:56}],x+w/2,y-28,'center')};
   const NAME=calName(c),SPAN=`${Core.short(c.start)}到${Core.short(Core.addDays(c.start,c.n-1))}`,BY=c.from?`来自${c.from}的礼物`:'每一天都是给你的礼物';
 
   function long(){
   const W=1080,M=48,CW=W-2*M,P=58;
   const cards=gifts.map((d,i)=>{
-    const date=Core.short(Core.addDays(c.start,i)),im=photos[i],kick=[`${date} · ${TYPE[d.type]}`,30,SUB];
+    const im=photos[i],kick=[TYPE[d.type],30,SUB];
     const rows=[kick,[d.type=='bless'?'':d.title,50,INK,6],
       [d.author||d.artist||d.when,32,SUB],[d.text,d.type=='bless'||d.type=='truth'?42:37,INK,12],[d.type=='book'&&d.isbn?'ISBN '+d.isbn:'',28,SUB,10]];
     if(im&&d.type!='book'){
@@ -64,7 +65,7 @@ async function keepsake(c,gifts){
   font(66);const bw=Math.min(980,Math.max(620,...head.map(l=>{font(l.size);return g.measureText(l.text).width}))+110);box((W-bw)/2,34,bw,tall(head)+56);put(head,W/2,58,'center');
   let y=HEAD-46;
   cards.forEach((d,i)=>{box(M,y,CW,d.h);d.draw(y);
-badge(i,M+22,y+22);y+=d.h+GAP});
+badge(i,M-22,y+20);y+=d.h+GAP});
   put(block([[BY,40,INK]],CW),W/2,y+30,'center');
   return jpg();
   }
@@ -91,7 +92,7 @@ badge(i,M+22,y+22);y+=d.h+GAP});
         const b=fit([[d.type=='bless'?'':d.title,46,INK],[d.author||d.artist||d.when,30,SUB],[d.text,wish?40:35,INK,8]],w-112,C-92-ph-16),top=y+(C-ph-16-tall(b))/2;
         g.drawImage(cover?im:icons[i],cx-pw/2,top,pw,ph);put(b,cx,top+ph+16,'center');
       }
-      badge(i,x+40,y+40);
+      badge(i,x-12,y+30);
     });
     const x=at(1),y=at(1);house(x+9,y+9,C-18,C-18,370,28,(C-18)/860,26);edge(x,y,C,C);
     const t=fit([[NAME,38,INK],[SPAN,26,SUB,1]],C-120,100),tw=Math.max(...t.map(l=>{font(l.size);return g.measureText(l.text).width}))+52;
