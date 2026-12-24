@@ -109,7 +109,7 @@ function basics(){
   if(sel>=cal.n)sel=0;
 }
 function make(){
-  screen='make';document.body.classList.remove('view');$('panel').hidden=false;$('sim').hidden=true;basics();show();fit();$('quick').hidden=!!editKey||quick();
+  screen='make';document.body.classList.remove('view');$('panel').hidden=false;$('sim').hidden=$('keep').hidden=true;basics();show();fit();$('quick').hidden=!!editKey||quick();
   $('send').textContent=editKey?'保存修改':'生成分享链接';$('remove').hidden=!editKey;$('demo').hidden=$('clear').hidden=!!editKey;
 }
 async function shrink(file){
@@ -144,6 +144,7 @@ $('panel').addEventListener('click',async e=>{const b=e.target.closest('button')
   if(b.id=='mine'){b.disabled=true;b.textContent='正在定位……';try{const p=await whereAmI();d.spot=`${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;if(cal.days[sel]==d){setSpot([p.lat,p.lng]);showSpot(d.spot,true)}else save();if(p.acc>200)toast('定位不太准，请在地图上核对一下')}catch(e){toast(e.message)}b.disabled=false;b.textContent='用我现在的位置';return}
   if(b.id=='try'){const c={...cal,days:cal.days.slice(0,cal.n)},i=sel,date=dates()[i];return play({puzzle:Core.view(c,date,'try').days[i].puzzle,date,fake:fakeAt(d),ask:async(a,g)=>Core.solve(c,date,i,a,g)})}
   if(b.id=='preview')return preview();
+  if(b.id=='keep-try'){const days=cal.days.slice(0,cal.n);if(days.some(d=>Core.missing(d)))return toast('把每一天都填好，就能看纪念图了');return showKeepsake(cal,async()=>days,b)}
   if(b.id=='demo'||b.id=='clear'){if(cal.days.some(d=>d.type)&&x.sure!='1'){x.sure='1';const old=b.textContent;b.textContent='会盖掉现在的内容，再点一次';setTimeout(()=>{x.sure='';b.textContent=old},3500);return}cal=b.id=='demo'?await sample():blank();kept={};sel=0;save();make();return}
   if(b.id=='remove'){if(x.sure!='1'){x.sure='1';b.textContent='删掉就找不回来了，再点一次';return}try{await api('/api/edit/'+editKey,'DELETE');location.href='/'}catch(e){toast(e.message)}return}
   if(b.id=='send')return send(b);
@@ -167,16 +168,23 @@ async function openAs(src){
   friend=src;src.done=new Map(src.id?Object.entries(store.get('opened-'+src.id)||{}):[]);screen='view';document.body.classList.add('view');$('panel').hidden=true;await refresh();fit();
 }
 async function refresh(){const v=friend.v=await friend.view();title(v);friendStage()}
-function friendStage(){const v=friend.v;drawStage(v,v.days.map((d,i)=>{const got=friend.done.has(d.date)&&d.open&&d.puzzle;return{date:d.date,icon:got?friend.done.get(d.date):'',can:d.open&&!got,label:got?'已打开':d.open?'可以打开':'还没到日子'}}))}
+function friendStage(){const v=friend.v;$('keep').hidden=!v.days.every(d=>d.open&&d.puzzle&&friend.done.has(d.date));drawStage(v,v.days.map((d,i)=>{const got=friend.done.has(d.date)&&d.open&&d.puzzle;return{date:d.date,icon:got?friend.done.get(d.date):'',can:d.open&&!got,label:got?'已打开':d.open?'可以打开':'还没到日子'}}))}
+async function askDay(me,i,a,g){
+  const d=me.v.days[i];
+  // 打卡成功的位置只记在朋友自己的手机上，用来重看
+  const k='spot-'+(me.id||'')+d.date,r=await me.solve(i,a||me.id&&store.get(k)||me[k]||'',g);if(r.ok&&a?.lat!=null){me[k]=a;if(me.id)store.set(k,a)}return r;
+}
+// 重新取一遍每天的礼物，画纪念图用
+async function collect(me){
+  const out=[];for(let i=0;i<me.v.n;i++){const r=await askDay(me,i,'',true);if(!r.ok)throw{say:`${Core.short(me.v.days[i].date)}那天要重新打一次卡，才能画进来`};out.push(r.gift)}return out;
+}
 async function tap(i,el){
   if(!friend.v.days[i].open)try{await refresh()}catch{}
   const d=friend.v.days[i];
   if(!d.open){el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');return toast(`${Core.short(d.date)}才能打开，还有 ${d.wait} 天`)}
   if(!d.puzzle)return toast('这一天还没填好');
   const me=friend,solved=me.done.has(d.date);
-  play({puzzle:d.puzzle,date:d.date,solved,fake:me.fake?.(i),async ask(a,g){
-    // 打卡成功的位置只记在朋友自己的手机上，用来重看
-    const k='spot-'+(me.id||'')+d.date,r=await me.solve(i,a||me.id&&store.get(k)||me[k]||'',g);if(r.ok&&a?.lat!=null){me[k]=a;if(me.id)store.set(k,a)}return r},done(type){if(!me.done.has(d.date)&&TYPE[type]){me.done.set(d.date,type);if(me.id)store.set('opened-'+me.id,Object.fromEntries(me.done));if(friend==me)friendStage()}}});
+  play({puzzle:d.puzzle,date:d.date,solved,fake:me.fake?.(i),ask:(a,g)=>askDay(me,i,a,g),done(type){if(!me.done.has(d.date)&&TYPE[type]){me.done.set(d.date,type);if(me.id)store.set('opened-'+me.id,Object.fromEntries(me.done));if(friend==me)friendStage()}}});
 }
 function preview(){
   const c={...cal,to:cal.to||'朋友',days:cal.days.slice(0,cal.n)};let now=today();if(Core.diff(now,c.start)<0||Core.diff(now,Core.addDays(c.start,c.n-1))>0)now=c.start;
@@ -190,6 +198,7 @@ $('dlg').addEventListener('click',e=>{const c=e.target.closest('[data-copy]');
   if(c){const i=$(c.dataset.copy);navigator.clipboard.writeText(i.value).then(()=>c.textContent='已复制',()=>{i.select();toast('请手动复制')})}
   if(e.target==$('dlg')&&!$('jig')&&!$('foil')||e.target.closest('[data-shut]'))$('dlg').close()});
 $('dlg').addEventListener('close',stopPlay);
+$('keep').onclick=()=>{const me=friend;showKeepsake(me.v,()=>collect(me),$('keep'))};
 // 字体按用到的字分片下载，不挡住页面先显示
 const font=document.createElement('link');font.rel='stylesheet';font.href='fonts/xiaolai.css';document.head.append(font);
 const ro=new ResizeObserver(fit);ro.observe($('stage'));
