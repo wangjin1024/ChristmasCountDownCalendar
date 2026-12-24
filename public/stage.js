@@ -6,8 +6,6 @@ const $=i=>document.getElementById(i);
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 let iconCache={};
 function icon(type,style){const key=style+type;return iconCache[key]||=picture(brush(style=='book'),[-4,-4,110,110],ICONS[ICON[type]](brush(style=='book')))}
-const SYMS=[['小猫',k=>G(50,96,.78,cat(k))],['水獭',k=>G(46,96,.72,otter(k))],['雪人',k=>G(50,94,.66,snowman(k))],['礼物',k=>G(50,90,.9,gift(k,'#d8413c','#ffd24d'))],['花',k=>G(50,50,1.7,flower(k,'#ff8fa8'))],['松树',k=>G(50,96,.33,pine(k,0,0,1,'#2d7a70',1))],['云',k=>G(50,58,.42,cloud({...k,S:(d,c,o)=>k.S(d,'#7fc4e0',o)},0,0,1))],['盆栽',k=>G(50,92,.95,pot(k,'#e2574c'))],['月亮',k=>k.S('M62 8A42 42 0 1 0 92 66A34 34 0 1 1 62 8Z','#ffd24d')],['小船',k=>G(50,68,.92,k.S('M-46 0H46L30 24H-30Z','#3aa899')+k.S('M-2 -6V-64L-40 -6Z','#fff6e2')+k.S('M6 -6V-54L38 -6Z','#ffb347'))]];
-function symbol(i,style){const key=style+'#'+i;return iconCache[key]||=picture(brush(style=='book'),[-4,-4,110,110],SYMS[i][1](brush(style=='book')))}
 function sceneArt(style,theme,n){
   const c=LOOK[style+'-'+theme],k=brush(style=='book',theme=='winter'?'#12264f':'#571338');k.doors=doorsFor(n);
   return{c,k,art:(theme=='winter'?winterScene:summerScene)(k,c)};

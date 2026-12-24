@@ -3,7 +3,7 @@
 const HOST=!!window.HOSTED,path=location.pathname,KEY='cal-draft-v2';
 const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',today=()=>Core.todayIn(cal?.tz||tz);
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
-const MODE={direct:['直接看','打开窗就能看到'],jigsaw:['拼图','切成拼图块，拼好才知道是什么'],cipher:['图案密码','朋友算出一串数字，最后发现是 ISBN'],code:['神秘的码','朋友扫了才知道是一首歌'],scratch:['刮刮卡','刮开一层纸，才知道写了什么']};
+const MODE={direct:['直接看','打开窗就能看到'],jigsaw:['拼图','切成拼图块，拼好才知道是什么'],sudoku:['数独密码','解出 9×9 数独里的彩色格子，拼成一串数字，最后发现是 ISBN'],code:['神秘的码','朋友扫了才知道是一首歌'],scratch:['刮刮卡','刮开一层纸，才知道写了什么']};
 let cal=null,sel=0,editKey='',screen='make',friend=null;
 const blank=()=>({to:'',from:'',style:'paper',theme:'summer',n:8,start:Core.todayIn(tz),tz,days:Array.from({length:8},()=>({}))});
 async function api(p,method='GET',body){const r=await fetch(p,{method,headers:body?{'Content-Type':'application/json'}:{},body:body&&JSON.stringify(body)}),o=await r.json();if(!r.ok&&!o.locked)throw new Error(o.error||'出错了');return o}
@@ -18,7 +18,7 @@ async function sample(){
   const[a,b]=await Promise.all([snap('book','summer',[575,738,158]),snap('paper','winter',[890,735,190])]);
   c.days=[{type:'photo',mode:'jigsaw',size:3,img:a,title:'海边的小水獭',text:'它拿着冰淇淋，比我们还会过夏天。'},
    {type:'music',mode:'code',title:'遇见',artist:'孙燕姿',link:'https://open.spotify.com/search/%E5%AD%99%E7%87%95%E5%A7%BF%20%E9%81%87%E8%A7%81',hint:'记得把声音打开',text:'适合戴上耳机，傍晚在海边慢慢走。'},
-   {type:'book',mode:'cipher',title:'The Little Prince',author:'Antoine de Saint-Exupéry',isbn:'9780156012195',hint:'不着急，从第一行慢慢算',text:'这是英文版，睡前读几页刚刚好。'},
+   {type:'book',mode:'sudoku',level:'mid',title:'The Little Prince',author:'Antoine de Saint-Exupéry',isbn:'9780156012195',hint:'不着急，只解彩色格子也可以',text:'这是英文版，睡前读几页刚刚好。'},
    {type:'bless',mode:'scratch',text:'愿你新的一年，有人陪你吃饭，有歌陪你走路，有好梦陪你睡觉。'},
    {type:'plan',mode:'scratch',title:'一起去看一次日出',when:'明年春天',text:'我负责闹钟，你负责早餐。'},
    {type:'plan',mode:'direct',title:'每个月见一次面',when:'明年',text:'不许说下次一定。'},
@@ -42,12 +42,12 @@ function editor(){
   const photo=l=>`<div class="up">${d.img?`<img alt="已上传" src="${esc(d.img)}">`:''}<label class="btn ghost" for="d-img">${d.img?'换一张':l}<input type="file" id="d-img" accept="image/*"></label></div>`;
   const forms={
     photo:()=>photo('上传照片')+f('title','照片的名字','例如：海边那天')+f('text','想说的话','背后的故事',{area:1}),
-    book:()=>f('title','书名','例如：小王子')+f('author','作者','解开后才会显示')+f('isbn','ISBN（图案密码的谜底）','书背面条码下的 13 位数字',{at:'inputmode="numeric"'})+f('hint','小提示（可选）','别说破这是一本书')+f('text','推荐理由','为什么想送给 TA',{area:1})+photo('上传封面（可选）'),
+    book:()=>f('title','书名','例如：小王子')+f('author','作者','解开后才会显示')+f('isbn','ISBN（数独密码的谜底）','书背面条码下的 13 位数字',{at:'inputmode="numeric"'})+f('hint','小提示（可选）','别说破这是一本书')+f('text','推荐理由','为什么想送给 TA',{area:1})+photo('上传封面（可选）'),
     music:()=>f('title','歌名','例如：遇见')+f('artist','歌手','解开后才会显示')+f('link','歌曲链接（会变成神秘的码）','粘贴 Spotify 或其他音乐链接',{at:'type="url" inputmode="url"'})+f('hint','小提示（可选）','别说破这是一首歌')+f('text','想说的话','为什么是这首歌',{area:1}),
     bless:()=>f('text','写一段祝福','愿你……',{area:1}),
     plan:()=>f('title','约定或愿望','例如：一起去看日出')+f('when','什么时候','例如：明年春天')+f('text','想说的话','我负责闹钟，你负责早餐',{area:1})};
   const s=cal.style;
-  $('editor').innerHTML=`<h2>${Core.short(dates()[sel])}送什么？</h2><div class="types">${Object.keys(TYPE).map(k=>`<button type="button" data-type="${k}" aria-pressed="${k==t}"><img alt="" src="${icon(k,s)}">${TYPE[k]}</button>`).join('')}</div>`+(t?forms[t]()+`<h3>朋友怎么打开它？</h3><div class="modes">${Core.MODES[t].map(m=>`<button type="button" data-mode="${m}" aria-pressed="${m==d.mode}"><b>${MODE[m][0]}</b><span>${MODE[m][1]}</span></button>`).join('')}</div>${d.mode=='jigsaw'?`<div class="seg" role="group" aria-label="拼图块数">${[3,4].map(n=>`<button type="button" data-size="${n}" aria-pressed="${(d.size||3)==n}">${n*n} 块</button>`).join('')}</div>`:''}<div class="row"><p id="miss" role="status"></p><button type="button" class="btn ghost" id="try">试玩这一天</button></div>`:'<p class="tip">先选一种礼物，再填内容。</p>');
+  $('editor').innerHTML=`<h2>${Core.short(dates()[sel])}送什么？</h2><div class="types">${Object.keys(TYPE).map(k=>`<button type="button" data-type="${k}" aria-pressed="${k==t}"><img alt="" src="${icon(k,s)}">${TYPE[k]}</button>`).join('')}</div>`+(t?forms[t]()+`<h3>朋友怎么打开它？</h3><div class="modes">${Core.MODES[t].map(m=>`<button type="button" data-mode="${m}" aria-pressed="${m==d.mode}"><b>${MODE[m][0]}</b><span>${MODE[m][1]}</span></button>`).join('')}</div>${d.mode=='jigsaw'?`<div class="seg" role="group" aria-label="拼图块数">${[3,4].map(n=>`<button type="button" data-size="${n}" aria-pressed="${(d.size||3)==n}">${n*n} 块</button>`).join('')}</div>`:''}${d.mode=='sudoku'?`<div class="seg" role="group" aria-label="数独难度">${[['easy','简单'],['mid','中等'],['hard','困难']].map(([k,t])=>`<button type="button" data-level="${k}" aria-pressed="${(d.level||'mid')==k}">${t}</button>`).join('')}</div>`:''}<div class="row"><p id="miss" role="status"></p><button type="button" class="btn ghost" id="try">试玩这一天</button></div>`:'<p class="tip">先选一种礼物，再填内容。</p>');
   status();
 }
 function status(){const m=Core.missing(cal.days[sel]);if($('miss')){$('miss').textContent=m;$('try').disabled=!!m}}
@@ -78,7 +78,7 @@ $('panel').addEventListener('change',async e=>{const t=e.target;
 $('panel').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=cal.days[sel],x=b.dataset;
   if(x.day)return pick(+x.day);
   if(x.type){if(x.type!=d.type){const text=d.text;cal.days[sel]={type:x.type,mode:Core.MODES[x.type][1],size:3,text:text||''}}save();editor();makeStage();strip();$('editor').querySelector(`[data-type=${x.type}]`).focus();return}
-  if(x.mode||x.size){if(x.mode)d.mode=x.mode;else d.size=+x.size;save();editor();touch();$('editor').querySelector(x.mode?`[data-mode=${x.mode}]`:`[data-size="${x.size}"]`).focus();return}
+  if(x.mode||x.size||x.level){if(x.mode)d.mode=x.mode;else if(x.level)d.level=x.level;else d.size=+x.size;save();editor();touch();$('editor').querySelector(x.mode?`[data-mode=${x.mode}]`:x.level?`[data-level=${x.level}]`:`[data-size="${x.size}"]`).focus();return}
   if(b.id=='try'){const c={...cal,days:cal.days.slice(0,cal.n)},i=sel,date=dates()[i];return play({puzzle:Core.view(c,date,'try').days[i].puzzle,date,style:cal.style,ask:async(a,g)=>Core.solve(c,date,i,a,g)})}
   if(b.id=='preview')return preview();
   if(b.id=='demo'||b.id=='clear'){if(cal.days.some(d=>d.type)&&x.sure!='1'){x.sure='1';const old=b.textContent;b.textContent='会盖掉现在的内容，再点一次';setTimeout(()=>{x.sure='';b.textContent=old},3500);return}cal=b.id=='demo'?await sample():blank();sel=0;save();make();return}

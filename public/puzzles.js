@@ -34,7 +34,7 @@ async function play({puzzle:q,date,solved,ask,style,done}){
   const frame=(t,sub,body)=>{card.innerHTML=head+`<h2 id="ct" tabindex="-1" autofocus>${t}</h2><p class="tip">${sub}</p>${body}<p class="say" role="status"></p><div class="row"><button class="link" id="skip" hidden>直接看答案</button><button class="link" data-shut>先放一放</button></div>`;$('skip').onclick=()=>reveal(true);open()};
   let bad=0;
   const say=t=>{const e=card.querySelector('.say');if(e)e.textContent=t};
-  const tryIt=async(a,won)=>{try{const r=await ask(a);if(!live())return;if(r.ok){done?.(r.gift.type);won?won(r.gift):show(r.gift,true);return true}if(r.locked)return toast(r.error);bad++;say(['有数字不对，再算算','还差一点，从第一道算式重新看看','没关系，也可以直接看答案'][Math.min(bad,3)-1]);card.classList.remove('no-no');void card.offsetWidth;card.classList.add('no-no');if(bad>=3)$('skip').hidden=false}catch{err()}return false};
+  const tryIt=async(a,won)=>{try{const r=await ask(a);if(!live())return;if(r.ok){done?.(r.gift.type);won?won(r.gift):show(r.gift,true);return true}if(r.locked)return toast(r.error);bad++;say(['密码不对，彩色格子里有填错的','还差一点，看看哪一格可疑','没关系，也可以直接看答案'][Math.min(bad,3)-1]);card.classList.remove('no-no');void card.offsetWidth;card.classList.add('no-no');if(bad>=3)$('skip').hidden=false}catch{err()}return false};
   if(q.mode=='jigsaw'){
     frame('拼拼看，会是什么？','拖动拼图块，放到对的位置会自动吸住','<div id="jig"></div>');
     setTimeout(()=>{if(live()&&$('skip'))$('skip').hidden=false},25000);
@@ -51,14 +51,34 @@ async function play({puzzle:q,date,solved,ask,style,done}){
     frame('一个神秘的码','扫一扫，看它会带你去哪里',`${musicCode(q.link)}${hint}<a class="btn ghost" target="_blank" rel="noopener noreferrer" href="${esc(webLink(q.link))}">扫不了？点这里打开</a><p class="tip gap">去过了再回来揭晓</p><button class="btn" id="seen">揭晓礼物</button>`);
     $('seen').onclick=()=>tryIt('');return;
   }
-  // 图案密码：每个图案填一个数字，长数字跟着亮出来，算完才发现它是 ISBN
-  const pic=i=>`<img alt="${SYMS[i][0]}" src="${symbol(i,style)}">`,used=[...new Set(q.eqs.map(e=>e[0]))];
-  frame('一串神秘的数字','每个图案代表 0 到 9 里的一个数字，从第一道算式开始推',
-    `<div class="row13">${q.row.map(i=>`<span data-s="${i}">${pic(i)}<b></b></span>`).join('')}</div>${hint}<form id="guess">${q.eqs.map(([a,op,b,n])=>`<div class="eq">${pic(a)}<i>${op}</i>${pic(b)}<i>=</i><i class="n">${n}</i><label>${pic(a)}<i>是</i><input data-v="${a}" id="v-${a}" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="${SYMS[a][0]}代表的数字"></label></div>`).join('')}<button class="btn">这串数字是……</button></form>`);
-  const val=()=>Object.fromEntries(used.map(i=>[i,$('v-'+i).value]));
-  $('guess').oninput=e=>{const t=e.target;t.value=t.value.normalize('NFKC').replace(/\D/g,'');const v=val();card.querySelectorAll('.row13 span').forEach(x=>{const n=v[x.dataset.s];x.querySelector('b').textContent=n;x.classList.toggle('on',n!=='')});say('');if(t.value!==''){const all=[...card.querySelectorAll('[data-v]')],nx=all[all.indexOf(t)+1];if(nx&&nx.value==='')nx.focus()}};
-  $('guess').onsubmit=e=>{e.preventDefault();const v=val();if(used.some(i=>v[i]===''))return say('还有图案没算出来');
-    tryIt(q.row.map(i=>v[i]).join(''),g=>{card.innerHTML=head+`<h2 id="ct">算对了！</h2><div class="isbn">${esc(g.isbn)}</div><p>这串数字，好像印在什么东西的背面……<br>可以先去搜搜看，也可以直接揭晓。</p><button class="btn" id="aha">原来是 ISBN，揭晓</button><div class="row"><button class="link" data-shut>先放一放</button></div>`;$('aha').onclick=()=>show(g,true);$('aha').focus()})};
+  frame('这张数独里藏着密码','解出带字母的彩色格子，补全这串数字',`<div class="secret" aria-live="polite"></div>${hint}<div id="sudoku"></div>`);
+  sudokuPad($('sudoku'),q,card.querySelector('.secret'),say,()=>{$('skip').hidden=false},code=>tryIt(code,g=>{
+    card.innerHTML=head+`<h2 id="ct">密码解开了！</h2><div class="isbn">${esc(g.isbn)}</div><p>这串数字，好像印在什么东西的背面……<br>可以先去搜搜看，也可以直接揭晓。</p><button class="btn" id="aha">原来是 ISBN，揭晓</button><div class="row"><button class="link" data-shut>先放一放</button></div>`;$('aha').onclick=()=>show(g,true);$('aha').focus()}));
+}
+/* ---------- 数独 ---------- */
+function sudokuPad(root,q,secret,say,allowSkip,submit){
+  const key='sudoku-'+q.grid.join(''),L='ABCDEF';let v=[...q.grid],notes=Array(81).fill(0),tips=0,at=q.keys[0],pencil=false,sent='';
+  try{const o=JSON.parse(localStorage.getItem(key));if(o?.v?.length==81&&o.notes?.length==81){v=o.v.map((n,i)=>q.grid[i]||(n>0&&n<10?n|0:0));notes=o.notes.map(n=>n&1022);tips=o.tips|0}}catch{}
+  root.innerHTML=`<div class="grid" role="group" aria-label="数独">${v.map((_,i)=>`<button type="button" data-c="${i}" class="${q.grid[i]?'given':''}${q.keys.includes(i)?' key':''}"></button>`).join('')}</div><div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button type="button" data-n="${n}">${n}</button>`).join('')}<button type="button" data-n="0">擦掉</button></div><div class="row tools"><button type="button" class="link" id="pencil" aria-pressed="false">笔记：关</button><button type="button" class="link" id="tip">提示一格</button></div>`;
+  const cells=[...root.querySelectorAll('[data-c]')];
+  const draw=()=>{
+    cells.forEach((c,i)=>{const k=q.keys.indexOf(i),bad=v[i]&&Core.PEERS[i].some(p=>v[p]==v[i]);
+      c.classList.toggle('bad',!!bad);c.classList.toggle('at',i==at);c.classList.toggle('near',i!=at&&Core.PEERS[at].includes(i));c.classList.toggle('same',i!=at&&!!v[at]&&v[i]==v[at]);c.tabIndex=i==at?0:-1;
+      c.innerHTML=(k>=0?`<sup>${L[k]}</sup>`:'')+(v[i]||(notes[i]?`<small>${[1,2,3,4,5,6,7,8,9].map(n=>notes[i]>>n&1?n:'').join(' ').replace(/ +/g,' ')}</small>`:''));
+      c.setAttribute('aria-label',`第 ${(i/9|0)+1} 行第 ${i%9+1} 列，${v[i]||'空'}${k>=0?'，密码格 '+L[k]:''}${bad?'，有重复':''}`)});
+    let k=0;secret.innerHTML=q.shown.map(d=>{if(d!=='')return`<span>${d}</span>`;const n=v[q.keys[k]];return`<b class="${n?'on':''}">${n||L[k]}</b>`.replace(/$/,()=>(k++,''))}).join('');
+    try{localStorage.setItem(key,JSON.stringify({v,notes,tips}))}catch{}
+  };
+  const check=()=>{if(!q.keys.every(i=>v[i])){sent='';return say('')}let k=0;const code=q.shown.map(d=>d!==''?d:v[q.keys[k++]]).join('');if(code!=sent){sent=code;submit(code)}};
+  const put=n=>{if(q.grid[at])return say('这一格是题目给的，改不了');if(pencil&&n){if(!v[at])notes[at]^=1<<n}else{v[at]=v[at]==n?0:n;if(!n)notes[at]=0;if(v[at])Core.PEERS[at].forEach(p=>notes[p]&=~(1<<n))}draw();if(!pencil||!n)check()};
+  root.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.c){at=+b.dataset.c;draw()}else if(b.dataset.n)put(+b.dataset.n);
+    else if(b.id=='pencil'){pencil=!pencil;b.textContent='笔记：'+(pencil?'开':'关');b.setAttribute('aria-pressed',pencil)}
+    else if(b.id=='tip'){const s=Core.sudokuSolve(q.grid,1)[0];if(q.grid[at]||v[at]==s[at])return say('先选一个空格，再点提示');v[at]=s[at];notes[at]=0;Core.PEERS[at].forEach(p=>notes[p]&=~(1<<s[at]));if(++tips>=3)allowSkip();draw();check()}};
+  root.onkeydown=e=>{const mv={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];
+    if(mv){e.preventDefault();const n=at+mv;if(n<0||n>80||Math.abs(mv)==1&&(n/9|0)!=(at/9|0))return;at=n;draw();cells[at].focus()}
+    else if(/^[1-9]$/.test(e.key)){e.preventDefault();put(+e.key)}else if(['Backspace','Delete','0'].includes(e.key)){e.preventDefault();put(0)}};
+  if(tips>=3)allowSkip();draw();
 }
 function stopPlay(){run++;$('card').onclick=null;$('card').innerHTML=''}
 
