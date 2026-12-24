@@ -42,7 +42,7 @@ function editor(){
   const photo=l=>`<div class="up">${d.img?`<img alt="已上传" src="${esc(d.img)}">`:''}<label class="btn ghost" for="d-img">${d.img?'换一张':l}<input type="file" id="d-img" accept="image/*"></label></div>`;
   const forms={
     photo:()=>photo('上传照片')+f('title','照片的名字','例如：海边那天')+f('text','想说的话','背后的故事',{area:1}),
-    book:()=>f('title','书名','例如：小王子')+f('author','作者','解开后才会显示')+f('isbn','ISBN（数独密码的谜底）','书背面条码下的 13 位数字',{at:'inputmode="numeric"'})+f('hint','小提示（可选）','别说破这是一本书')+f('text','推荐理由','为什么想送给 TA',{area:1})+photo('上传封面（可选）'),
+    book:()=>f('title','书名','例如：小王子')+f('author','作者','解开后才会显示')+f('isbn','ISBN（数独密码的谜底）','书背面条码下的 13 位数字',{at:'inputmode="numeric"'})+f('link','豆瓣链接（可选）','不填就用 ISBN 自动找',{at:'type="url" inputmode="url"'})+f('hint','小提示（可选）','别说破这是一本书')+f('text','推荐理由','为什么想送给 TA',{area:1})+photo('上传封面（可选）'),
     music:()=>f('title','歌名','例如：遇见')+f('artist','歌手','解开后才会显示')+f('link','歌曲链接（会变成神秘的码）','粘贴 Spotify 或其他音乐链接',{at:'type="url" inputmode="url"'})+f('hint','小提示（可选）','别说破这是一首歌')+f('text','想说的话','为什么是这首歌',{area:1}),
     bless:()=>f('text','写一段祝福','愿你……',{area:1}),
     plan:()=>f('title','约定或愿望','例如：一起去看日出')+f('when','什么时候','例如：明年春天')+f('text','想说的话','我负责闹钟，你负责早餐',{area:1})};

@@ -3,13 +3,13 @@ const Core=require('../public/core.js'),{create}=require('../server.js');
 const px='data:image/png;base64,iVBORw0KGgo=';
 const sample=()=>({to:'小鱼',from:'我',style:'paper',theme:'summer',n:8,start:'2026-12-24',tz:'Asia/Singapore',days:[
  {type:'photo',mode:'jigsaw',img:px,title:'猫',text:'照片秘密'},{type:'book',mode:'direct',title:'《小王子》',author:'圣埃克苏佩里'},
- {type:'book',mode:'sudoku',title:'The Little Prince',isbn:'978-0-15-601219-5'},{type:'music',mode:'code',title:'遇见',link:'https://example.com/a'},
+ {type:'book',mode:'sudoku',title:'The Little Prince',isbn:'978-0-15-601219-5',link:'https://book.douban.com/subject/1/'},{type:'music',mode:'code',title:'遇见',link:'https://example.com/a'},
  {type:'bless',mode:'scratch',text:'愿你平安，愿你开心，愿你有好梦。'},{type:'plan',mode:'scratch',title:'一起看海'},{type:'music',mode:'direct',title:'A'},{type:'bless',mode:'direct',text:'最后的秘密'}]});
 const c=Core.clean(sample());
 test('8 天从 24 号到 31 号，跨年日期正确',()=>{const v=Core.view(c,'2026-12-24');assert.equal(v.days[7].date,'2026-12-31');assert.deepEqual(v.days.map(d=>d.open),[true,...Array(7).fill(false)]);assert.equal(Core.addDays('2026-12-31',1),'2027-01-01')});
 test('没到日期的内容不会发出去',()=>{const v=Core.view(c,'2026-12-24');assert.deepEqual(Object.keys(v.days[1]),['date','open','wait']);assert.ok(!JSON.stringify(v).includes('秘密'));assert.equal(Core.solve(c,'2026-12-24',1,'小王子').locked,true);assert.equal(Core.solve(c,'2026-12-24',7,null,true).gift,undefined)});
-test('谜题不透露答案，也不透露是哪种礼物',()=>{const q=Core.view(c,'2026-12-31').days.map(d=>d.puzzle);assert.ok(q.every(p=>!('type' in p)&&!('isbn' in p)));const s=JSON.stringify(q.slice(1));for(const w of['小王子','Little','9780156012195','遇见','平安','看海'])assert.ok(!s.includes(w),w)});
-test('判题',()=>{const s=(i,a,g)=>Core.solve(c,'2026-12-31',i,a,g).ok;assert.ok(s(2,'9780156012195'));assert.ok(!s(2,'9780156012194'));assert.ok(s(2,'',true));assert.ok(!s(0,'x'));assert.ok(s(0,'done'));assert.ok(s(3,''));assert.ok(s(4,''))});
+test('谜题不透露答案，也不透露是哪种礼物',()=>{const q=Core.view(c,'2026-12-31').days.map(d=>d.puzzle);assert.ok(q.every(p=>!('type' in p)&&!('isbn' in p)));const s=JSON.stringify(q.slice(1));for(const w of['小王子','Little','9780156012195','douban','遇见','平安','看海'])assert.ok(!s.includes(w),w)});
+test('判题',()=>{const s=(i,a,g)=>Core.solve(c,'2026-12-31',i,a,g).ok;assert.ok(s(2,'9780156012195'));assert.match(Core.solve(c,'2026-12-31',2,'',true).gift.link,/douban/);assert.ok(!s(2,'9780156012194'));assert.ok(s(2,'',true));assert.ok(!s(0,'x'));assert.ok(s(0,'done'));assert.ok(s(3,''));assert.ok(s(4,''))});
 test('数独：唯一解、密码格对得上、简单和中等不用猜',()=>{
   const r=Core.rng('t');for(const level of['easy','mid','hard'])for(let t=0;t<25;t++){
     let d='978';for(let i=0;i<9;i++)d+=Math.floor(r()*10);d+=(10-[...d].reduce((a,x,i)=>a+x*(i%2?3:1),0)%10)%10;

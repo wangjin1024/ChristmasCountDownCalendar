@@ -99,3 +99,4 @@ dialog::backdrop{background:#1a1420b0}
 }
 @media(prefers-reduced-motion:reduce){.leaf{transition:none}.rise,.card,.can .no,.shake,.card.no-no{animation:none}.fall{display:none}}
 #ct:focus{outline:none}
+#card a.btn.ghost{margin:6px 0 12px}

@@ -11,11 +11,13 @@ function musicCode(link,official){
   return`<div class="code">${qr}${official&&m&&window.HOSTED?`<img class="spot" alt="Spotify 码" src="https://scannables.scdn.co/uri/plain/png/ffffff/black/640/spotify:${m[1]}:${m[2]}">`:''}</div>`;
 }
 function wireCode(root){const i=root.querySelector('.spot');if(i){const show=()=>{if(i.naturalWidth)i.parentNode.classList.add('has')};i.complete?show():i.onload=show}}
+// 没贴链接就用 ISBN 找豆瓣页面
+const bookLink=g=>{const own=webLink(g.link),u=own||(g.isbn?`https://book.douban.com/isbn/${g.isbn}/`:'');if(!u)return'';const db=/(^|\.)douban\.com$/.test(new URL(u).hostname);return`<a class="btn ghost" target="_blank" rel="noopener noreferrer" href="${esc(u)}">${db?'去豆瓣看看':'去看看这本书'}</a>`};
 const listen=u=>webLink(u)?`<a class="btn ghost" target="_blank" rel="noopener noreferrer" href="${esc(webLink(u))}">去听听看</a>`:'';
 function giftHTML(g,style){
   const p=t=>t?`<p>${esc(t)}</p>`:'',h=t=>t?`<h2 id="ct">${esc(t)}</h2>`:'',ic=`<img class="ic" alt="" src="${icon(g.type,style)}">`;
   if(g.type=='photo')return`<div class="pola"><img alt="${esc(g.title||'照片')}" src="${esc(g.img)}"></div>${h(g.title||'送你一张照片')}${p(g.text)}`;
-  if(g.type=='book')return`${g.img?`<img class="cover" alt="封面" src="${esc(g.img)}">`:ic}${h(g.title)}${g.author?`<small>${esc(g.author)}</small>`:''}${p(g.text)}${g.isbn?`<small>ISBN ${esc(g.isbn)}</small>`:''}`;
+  if(g.type=='book')return`${g.img?`<img class="cover" alt="封面" src="${esc(g.img)}">`:ic}${h(g.title)}${g.author?`<small>${esc(g.author)}</small>`:''}${p(g.text)}${g.isbn?`<small>ISBN ${esc(g.isbn)}</small>`:''}${bookLink(g)}`;
   if(g.type=='music')return`${g.link?musicCode(g.link,true):ic}${h(g.title)}${g.artist?`<small>${esc(g.artist)}</small>`:''}${p(g.text)}${listen(g.link)}`;
   if(g.type=='plan')return`${ic}<small>我们约好了</small>${h(g.title)}${g.when?`<small>${esc(g.when)}</small>`:''}${p(g.text)}`;
   return`${ic}<h2 id="ct" class="sr">祝福</h2><p class="wish">${esc(g.text)}</p>`;

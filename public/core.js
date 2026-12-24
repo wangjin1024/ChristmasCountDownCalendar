@@ -1,7 +1,7 @@
 // 规则核心：浏览器和服务器共用。日期锁、谜题出题、判题都在这里。
 (function(root,make){typeof module=='object'&&module.exports?module.exports=make():root.Core=make()})(this,()=>{
 const MODES={photo:['direct','jigsaw'],book:['direct','sudoku'],music:['direct','code'],bless:['direct','scratch'],plan:['direct','scratch']};
-const FIELDS={photo:{title:40,text:300},book:{title:60,author:40,isbn:20,hint:120,text:300},music:{title:60,artist:40,link:400,hint:120,text:300},bless:{text:300},plan:{title:60,when:40,text:300}};
+const FIELDS={photo:{title:40,text:300},book:{title:60,author:40,isbn:20,link:400,hint:120,text:300},music:{title:60,artist:40,link:400,hint:120,text:300},bless:{text:300},plan:{title:60,when:40,text:300}};
 const NEED={photo:['img'],book:['title'],music:['title'],bless:['text'],plan:['title']};
 const LABEL={img:'照片',title:'名字',text:'祝福',isbn:'ISBN',link:'歌曲链接'};
 class Bad extends Error{}
