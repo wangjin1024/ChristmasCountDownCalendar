@@ -1,16 +1,17 @@
-// 纪念图：全部拆开后，把小屋和每天的内容画成一张长图，可以存进相册。
+// 纪念图：全部拆开后，把小屋和每天的内容画成一张长图或九宫格，可以存进相册。
 const loadImg=src=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=src});
-// c: 日历的名字、主题、日期；gifts: 每天揭晓后的礼物。返回 JPEG 的 data URL
+// c: 日历的名字、主题、日期；gifts: 每天揭晓后的礼物。
+// 图片和字体只准备一次，返回 {long(), grid()}，各画出一张 JPEG 的 data URL
 async function keepsake(c,gifts){
-  const W=1080,M=48,CW=W-2*M,P=58,FONT='"Xiaolai SC","Yuanti SC","PingFang SC","Microsoft YaHei",sans-serif',SUB='#75594b';
-  const all=JSON.stringify([c,gifts.map(g=>({...g,img:''}))])+'给朋友的天惊喜月日到送约定照片书音乐祝福地点真心话想听扫一扫0123456789年·—';
+  const FONT='"Xiaolai SC","Yuanti SC","PingFang SC","Microsoft YaHei",sans-serif',SUB='#75594b';
+  const all=JSON.stringify([c,gifts.map(g=>({...g,img:''}))])+'给朋友的新年倒数日历来自礼物每一天都是你月到约定照片书音乐祝福地点真心话想听扫一扫0123456789年·—…';
   await Promise.race([document.fonts.load('30px "Xiaolai SC"',all).catch(()=>{}),new Promise(r=>setTimeout(r,8000))]);
   const{c:look,k,art}=sceneArt(c.theme,c.n),n=k.doors.length;
   const[scene,frame,cream,wax_,icons,photos,leaves]=await Promise.all([
     loadImg(picture(BOX,art,true)),loadImg(rough(INK,9)),loadImg(wax('#fffaf0','#ecd9b4',0)),loadImg(wax(look.acc,'#5a1420')),
     Promise.all(gifts.map(g=>loadImg(icon(g.type)))),Promise.all(gifts.map(g=>g.img?loadImg(g.img):null)),
     Promise.all(k.doors.map(([,,w,h],i)=>Promise.all([0,1].map(r=>loadImg(leaf(k,c.theme,look,w/2,h,r,i==n-1))))))]);
-  const cv=document.createElement('canvas'),g=cv.getContext('2d');
+  let cv,g;const paper=(w,h)=>{cv=document.createElement('canvas');cv.width=w;cv.height=h;g=cv.getContext('2d')},jpg=()=>cv.toDataURL('image/jpeg',.9);paper(1,1);
   const font=s=>{g.font=`${s}px ${FONT}`};
   // 折行：中文逐字断，英文按单词断，标点不放行首
   const wrap=(t,size,max)=>{font(size);const out=[];for(const para of String(t).split('\n')){let line='';
@@ -22,10 +23,25 @@ async function keepsake(c,gifts){
   const tall=b=>b.reduce((s,l)=>s+l.h,0);
   const put=(b,x,y,align)=>{g.textAlign=align;g.textBaseline='alphabetic';for(const l of b){y+=l.h;font(l.size);g.fillStyle=l.color;g.fillText(l.text,x,y-l.size*.36)}};
   // 蜡笔边框：九宫格拉伸
-  const box=(x,y,w,h)=>{g.save();g.beginPath();g.roundRect?g.roundRect(x+9,y+9,w-18,h-18,24):g.rect(x+9,y+9,w-18,h-18);g.fillStyle='#fffaf0';g.fill();g.clip();for(let yy=y;yy<y+h;yy+=325)g.drawImage(cream,x,yy,w,325);g.restore();
-    const s=frame.width,q=s/4,e=56,X=[x,x+e,x+w-e],Y=[y,y+e,y+h-e],DW=[e,w-2*e,e],DH=[e,h-2*e,e],SX=[0,q,s-q],SW=[q,s-2*q,q];
+  const box=(x,y,w,h)=>{fill(x,y,w,h);edge(x,y,w,h)};
+  const fill=(x,y,w,h)=>{g.save();g.beginPath();g.roundRect?g.roundRect(x+9,y+9,w-18,h-18,24):g.rect(x+9,y+9,w-18,h-18);g.fillStyle='#fffaf0';g.fill();g.clip();for(let yy=y;yy<y+h;yy+=325)g.drawImage(cream,x,yy,w,325);g.restore()};
+  const edge=(x,y,w,h)=>{const s=frame.width,q=s/4,e=56,X=[x,x+e,x+w-e],Y=[y,y+e,y+h-e],DW=[e,w-2*e,e],DH=[e,h-2*e,e],SX=[0,q,s-q],SW=[q,s-2*q,q];
     for(let a=0;a<3;a++)for(let b=0;b<3;b++)if(a!=1||b!=1)g.drawImage(frame,SX[a],SX[b],SW[a],SW[b],X[a],Y[b],DW[a],DH[b])};
   const qr=link=>{const u=webLink(link);if(!u)return null;try{const q=qrcode(0,'M');q.addData(u);q.make();return q}catch{return null}};
+  // 小屋：窗户全开，亮着灯，里面是当天的礼物。(sx,sy) 是场景里的左上角，z 是放大倍数
+  const house=(x0,y0,w0,h0,sx,sy,z,round=0)=>{
+    g.save();g.beginPath();round&&g.roundRect?g.roundRect(x0,y0,w0,h0,round):g.rect(x0,y0,w0,h0);g.clip();g.translate(x0,y0);g.scale(z,z);g.translate(-sx,-sy);g.drawImage(scene,...BOX);
+    k.doors.forEach(([x,y,w,h],i)=>{const l=g.createRadialGradient(x+w/2,y+h*.6,4,x+w/2,y+h*.6,h*.7);l.addColorStop(0,'#fff6cf');l.addColorStop(1,'#ffc860');g.fillStyle=l;g.fillRect(x,y,w,h);
+      const s=Math.min(w*.88,h*.86);g.drawImage(icons[i],x+(w-s)/2,y+(h-s)/2,s,s);const o=w/2*.47;
+      g.save();g.translate(x,y);g.scale(-1,1);g.drawImage(leaves[i][0],0,0,o,h);g.restore();g.save();g.translate(x+w,y);g.scale(-1,1);g.drawImage(leaves[i][1],-o,0,o,h);g.restore()});
+    g.restore()};
+  // 日期圆点
+  const badge=(i,x,y)=>{g.save();g.beginPath();g.arc(x,y,42,0,7);g.clip();g.drawImage(wax_,x-52,y-52,336,104);g.restore();g.beginPath();g.arc(x,y,42,0,7);g.lineWidth=5;g.strokeStyle=INK;g.stroke();
+    put([{text:String(+Core.addDays(c.start,i).slice(8)),size:44,color:'#fff',h:60}],x,y-30,'center')};
+  const NAME=calName(c),SPAN=`${Core.short(c.start)}到${Core.short(Core.addDays(c.start,c.n-1))}`,BY=c.from?`来自${c.from}的礼物`:'每一天都是给你的礼物';
+
+  function long(){
+  const W=1080,M=48,CW=W-2*M,P=58;
   const cards=gifts.map((d,i)=>{
     const date=Core.short(Core.addDays(c.start,i)),im=photos[i],kick=[`${date} · ${TYPE[d.type]}`,30,SUB];
     const rows=[kick,[d.type=='bless'?'':d.title,50,INK,6],
@@ -41,32 +57,63 @@ async function keepsake(c,gifts){
   });
   const HEAD=1200,GAP=34,FOOT=170,H=HEAD+cards.reduce((s,x)=>s+x.h+GAP,0)+FOOT;
   // 手机浏览器的画布有上限，太长就整体缩小
-  const z=Math.min(1,Math.sqrt(15e6/(W*H)),16000/H);cv.width=Math.floor(W*z);cv.height=Math.floor(H*z);g.scale(z,z);
+  const z=Math.min(1,Math.sqrt(15e6/(W*H)),16000/H);paper(Math.floor(W*z),Math.floor(H*z));g.scale(z,z);
   g.fillStyle='#fff1d3';g.fillRect(0,0,W,H);
-  // 小屋：窗户全开，亮着灯，里面是当天的礼物
-  g.save();g.beginPath();g.rect(0,0,W,HEAD);g.clip();g.scale(1.2,1.2);g.translate(-350,40);g.drawImage(scene,...BOX);
-  k.doors.forEach(([x,y,w,h],i)=>{const l=g.createRadialGradient(x+w/2,y+h*.6,4,x+w/2,y+h*.6,h*.7);l.addColorStop(0,'#fff6cf');l.addColorStop(1,'#ffc860');g.fillStyle=l;g.fillRect(x,y,w,h);
-    const s=Math.min(w*.88,h*.86);g.drawImage(icons[i],x+(w-s)/2,y+(h-s)/2,s,s);const o=w/2*.47;
-    g.save();g.translate(x,y);g.scale(-1,1);g.drawImage(leaves[i][0],0,0,o,h);g.restore();g.save();g.translate(x+w,y);g.scale(-1,1);g.drawImage(leaves[i][1],-o,0,o,h);g.restore()});
-  g.restore();
-  const head=block([[`给${c.to||'朋友'}的 ${c.n} 天惊喜`,66,INK],[`${+c.start.slice(0,4)}年 ${Core.short(c.start)}到${Core.short(Core.addDays(c.start,c.n-1))}`,34,SUB,4]],820);
+  house(0,0,W,HEAD,350,-40,1.2);
+  const head=block([[NAME,66,INK],[`${+c.start.slice(0,4)}年 ${SPAN}`,34,SUB,4]],820);
   font(66);const bw=Math.min(980,Math.max(620,...head.map(l=>{font(l.size);return g.measureText(l.text).width}))+110);box((W-bw)/2,34,bw,tall(head)+56);put(head,W/2,58,'center');
   let y=HEAD-46;
   cards.forEach((d,i)=>{box(M,y,CW,d.h);d.draw(y);
-    g.save();g.beginPath();g.arc(M+22,y+22,42,0,7);g.clip();g.drawImage(wax_,M-30,y-30,336,104);g.restore();g.beginPath();g.arc(M+22,y+22,42,0,7);g.lineWidth=5;g.strokeStyle=INK;g.stroke();
-    put([{text:String(+Core.addDays(c.start,i).slice(8)),size:44,color:'#fff',h:60}],M+22,y-8,'center');y+=d.h+GAP});
-  put(block([[c.from?`—— ${c.from} 送的`:'每一天都送给你',40,INK]],CW),W/2,y+30,'center');
-  return cv.toDataURL('image/jpeg',.9);
+badge(i,M+22,y+22);y+=d.h+GAP});
+  put(block([[BY,40,INK]],CW),W/2,y+30,'center');
+  return jpg();
+  }
+
+  // 九宫格：日历在正中，8 天围一圈；7 天是上 2、左右各 1、下 3
+  function grid(){
+    const S=1620,M=42,GAP=30,C=(S-2*M-2*GAP)/3,at=i=>M+i*(C+GAP),half=(S-2*M-GAP)/2;
+    const cells=[...(c.n==8?[0,1,2].map(i=>[at(i),M,C]):[0,1].map(i=>[M+i*(half+GAP),M,half])),[at(0),at(1),C],[at(2),at(1),C],...[0,1,2].map(i=>[at(i),at(2),C])];
+    // 放不下就缩小字号，再放不下就截断
+    const fit=(rows,w,h)=>{let b;for(const z of[1,.9,.8,.7,.6]){b=even(rows.map(([t,s,...o])=>[t,s*z,...o]),w);if(tall(b)<=h)return b}
+      while(b.length>1&&tall(b)>h)b.pop();const l=b[b.length-1];font(l.size);while(l.text&&g.measureText(l.text+'…').width>w)l.text=l.text.slice(0,-1);l.text+='…';return b};
+    // 每段都收窄到行数不变的最小宽度，免得最后一行只剩一个字
+    const even=(rows,w)=>rows.filter(r=>r[0]).flatMap(r=>{let b=block([r],w);const n=b.length;if(n>1)for(let x=w-10;x>w*.55;x-=10){const t=block([r],x);if(t.length>n)break;b=t}return b});
+    const FOOT=92;paper(S,S+FOOT);g.fillStyle='#fff1d3';g.fillRect(0,0,S,S+FOOT);
+    cells.forEach(([x,y,w],i)=>{
+      const d=gifts[i],im=photos[i],cx=x+w/2,pic=im&&d.type!='book';box(x,y,w,C);
+      if(pic){
+        // 照片铺满上半格，裁掉多余的边
+        const cap=fit([[d.title,40,INK],[d.text,30,SUB,2]],w-104,132),ih=C-62-(cap.length?tall(cap)+12:0),iw=w-60,s=Math.max(iw/im.width,ih/im.height),sw=iw/s,sh=ih/s;
+        g.save();g.beginPath();g.roundRect?g.roundRect(x+30,y+30,iw,ih,16):g.rect(x+30,y+30,iw,ih);g.clip();g.drawImage(im,(im.width-sw)/2,(im.height-sh)*.4,sw,sh,x+30,y+30,iw,ih);g.restore();
+        if(cap.length)put(cap,cx,y+30+ih+8,'center');
+      }else{
+        const cover=im?Math.min(200/im.width,190/im.height):0,pw=cover?im.width*cover:128,ph=cover?im.height*cover:128,wish=d.type=='bless'||d.type=='truth';
+        const b=fit([[d.type=='bless'?'':d.title,46,INK],[d.author||d.artist||d.when,30,SUB],[d.text,wish?40:35,INK,8]],w-112,C-92-ph-16),top=y+(C-ph-16-tall(b))/2;
+        g.drawImage(cover?im:icons[i],cx-pw/2,top,pw,ph);put(b,cx,top+ph+16,'center');
+      }
+      badge(i,x+40,y+40);
+    });
+    const x=at(1),y=at(1);house(x+9,y+9,C-18,C-18,370,28,(C-18)/860,26);edge(x,y,C,C);
+    const t=fit([[NAME,38,INK],[SPAN,26,SUB,1]],C-120,100),tw=Math.max(...t.map(l=>{font(l.size);return g.measureText(l.text).width}))+52;
+    g.beginPath();g.roundRect?g.roundRect(x+(C-tw)/2,y+26,tw,tall(t)+18,18):g.rect(x+(C-tw)/2,y+26,tw,tall(t)+18);g.fillStyle='#fffaf0';g.fill();g.lineWidth=4;g.strokeStyle=INK;g.stroke();put(t,x+C/2,y+34,'center');
+    put(fit([[BY,46,INK]],S-2*M,80),S/2,S-14,'center');
+    return jpg();
+  }
+  return{long,grid};
 }
-// 做好后弹出来：手机上能直接分享或长按保存，电脑上下载
+// 做好后弹出来，可以切换九宫格和长图；手机上能直接分享或长按保存，电脑上下载
 async function showKeepsake(c,gifts,btn){
   const old=btn.textContent;btn.disabled=true;btn.textContent='正在画……';
   try{
-    const u=await keepsake(c,await gifts()),name=`surprise-${c.start}.jpg`,file=new File([await(await fetch(u)).blob()],name,{type:'image/jpeg'});
-    $('card').innerHTML=`<h2 id="ct">这 ${c.n} 天，都在这里了</h2><p class="tip">点按钮保存，手机上也可以长按图片存进相册</p><img class="keep" alt="纪念图，包含每天的内容" src="${u}"><div class="row stick"><button class="link" data-shut>关闭</button><button class="btn" id="keep-save">保存图片</button></div>`;
+    const art=await keepsake(c,await gifts()),done={};let now;
+    const make=async kind=>done[kind]||={u:now=art[kind](),file:new File([await(await fetch(now)).blob()],`surprise-${c.start}-${kind}.jpg`,{type:'image/jpeg'})};
+    const first=await make('grid');
+    $('card').innerHTML=`<h2 id="ct">这 ${c.n} 天，都在这里了</h2><div class="seg" role="group" aria-label="版式"><button type="button" data-kind="grid" aria-pressed="true">九宫格</button><button type="button" data-kind="long" aria-pressed="false">长图</button></div><img class="keep" alt="纪念图，包含每天的内容" src="${first.u}"><p class="tip">手机上也可以长按图片保存</p><div class="row stick"><button class="link" data-shut>关闭</button><button class="btn" id="keep-save">保存图片</button></div>`;
+    let file=first.file;const img=$('card').querySelector('.keep');
+    $('card').querySelectorAll('[data-kind]').forEach(b=>b.onclick=async()=>{try{const r=await make(b.dataset.kind);file=r.file;img.src=r.u;$('card').querySelectorAll('[data-kind]').forEach(x=>x.setAttribute('aria-pressed',x==b))}catch{toast('没画出来，再试一次')}});
     $('keep-save').onclick=async()=>{
       if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]}))try{return await navigator.share({files:[file]})}catch(e){if(e.name=='AbortError')return}
-      const a=document.createElement('a'),b=URL.createObjectURL(file);a.href=b;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(b),6e4)};
+      const a=document.createElement('a'),b=URL.createObjectURL(file);a.href=b;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(b),6e4)};
     dlg().showModal();dlg().scrollTop=0;
   }catch(e){toast(e?.say||'没画出来，再试一次')}
   btn.disabled=false;btn.textContent=old;
