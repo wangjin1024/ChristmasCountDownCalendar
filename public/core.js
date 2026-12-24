@@ -98,7 +98,7 @@ function cleanDay(d){
 }
 function clean(c,strict=true){
   c=c&&typeof c=='object'?c:{};
-  const n=c.n==7?7:8,o={to:str(c.to,16),from:str(c.from,16),style:c.style=='paper'?'paper':'book',theme:c.theme=='summer'?'summer':'winter',n,start:c.start,tz:c.tz};
+  const n=c.n==7?7:8,o={to:str(c.to,16),from:str(c.from,16),theme:c.theme=='summer'?'summer':'winter',n,start:c.start,tz:c.tz};
   if(!isDate(o.start))throw new Bad('开始日期不对');if(!goodTz(o.tz))throw new Bad('时区不对');
   if(strict&&!o.to)throw new Bad('写上朋友的名字吧');
   o.days=Array.from({length:n},(_,i)=>cleanDay(c.days?.[i]));
@@ -116,7 +116,7 @@ function puzzle(d,seed){
   return q;
 }
 function view(c,today,id=''){
-  return{to:c.to,from:c.from,style:c.style,theme:c.theme,n:c.n,start:c.start,tz:c.tz,today,days:c.days.map((d,i)=>{
+  return{to:c.to,from:c.from,theme:c.theme,n:c.n,start:c.start,tz:c.tz,today,days:c.days.map((d,i)=>{
     const date=addDays(c.start,i);
     if(diff(today,date)<0)return{date,open:false,wait:diff(date,today)};
     return{date,open:true,wait:0,puzzle:d.type&&!missing(d)?puzzle(d,id+'/'+i):null};

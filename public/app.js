@@ -6,17 +6,17 @@ const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return 
 const MODE={direct:['直接看','打开窗就能看到'],jigsaw:['拼图','切成拼图块，拼好才知道是什么'],sudoku:['数独密码','解出 9×9 数独里的彩色格子，拼成一串数字，最后发现是 ISBN'],code:['神秘的码','朋友扫了才知道是一首歌'],checkin:['到场打卡','走到那个地方，手机定位对上才能揭晓'],scratch:['刮刮卡','刮开一层纸，才知道写了什么']};
 let kept={};
 let cal=null,sel=0,editKey='',screen='make',friend=null;
-const blank=()=>({to:'',from:'',style:'book',theme:'summer',n:8,start:Core.todayIn(tz),tz,days:Array.from({length:8},()=>({}))});
+const blank=()=>({to:'',from:'',theme:'summer',n:8,start:Core.todayIn(tz),tz,days:Array.from({length:8},()=>({}))});
 async function api(p,method='GET',body){const r=await fetch(p,{method,headers:body?{'Content-Type':'application/json'}:{},body:body&&JSON.stringify(body)}),o=await r.json();if(!r.ok&&!o.locked)throw new Error(o.error||'出错了');return o}
 
 /* ---------- 示例 ---------- */
-function snap(style,theme,box){return new Promise(ok=>{
-  const{k,art}=sceneArt(style,theme,8),im=new Image();im.onerror=()=>ok('');
+function snap(theme,box){return new Promise(ok=>{
+  const{art}=sceneArt(theme,8),im=new Image();im.onerror=()=>ok('');
   im.onload=()=>{try{const c=document.createElement('canvas');c.width=900;c.height=900;c.getContext('2d').drawImage(im,box[0],box[1]+300,box[2],box[2],0,0,900,900);ok(c.toDataURL('image/jpeg',.85))}catch{ok('')}};
-  im.src=picture(k,BOX,art,true)})}
+  im.src=picture(BOX,art,true)})}
 async function sample(){
   const c={...blank(),to:'小鱼',from:'阿橘'};
-  const[a,b]=await Promise.all([snap('book','summer',[575,738,158]),snap('book','winter',[890,735,190])]);
+  const[a,b]=await Promise.all([snap('summer',[575,738,158]),snap('winter',[890,735,190])]);
   c.days=[{type:'photo',mode:'jigsaw',size:3,img:a,title:'海边的小水獭',text:'它拿着冰淇淋，比我们还会过夏天。'},
    {type:'music',mode:'code',title:'遇见',artist:'孙燕姿',link:'https://open.spotify.com/search/%E5%AD%99%E7%87%95%E5%A7%BF%20%E9%81%87%E8%A7%81',hint:'记得把声音打开',text:'适合戴上耳机，傍晚在海边慢慢走。'},
    {type:'book',mode:'sudoku',level:'mid',title:'The Little Prince',author:'Antoine de Saint-Exupéry',isbn:'9780156012195',hint:'不着急，只解彩色格子也可以',text:'这是英文版，睡前读几页刚刚好。'},
@@ -49,8 +49,7 @@ function editor(){
     bless:()=>f('text','写一段祝福','愿你……',{area:1}),
     plan:()=>f('title','约定或愿望','例如：一起去看日出')+f('when','什么时候','例如：明年春天')+f('text','想说的话','我负责闹钟，你负责早餐',{area:1}),
     place:()=>f('title','这是哪里','例如：第一次见面的咖啡馆')+spot()+f('hint','给朋友的线索（猜出去哪里）','例如：我们第一次一起看海的地方',{area:1})+f('text','到了以后告诉 TA','一段回忆，或者：礼物藏在左边第二张长椅下面',{area:1})+photo('上传照片（可选）')};
-  const s=cal.style;
-  $('editor').innerHTML=`<div class="row head"><h2>${Core.short(dates()[sel])}送什么？</h2>${t?'<button type="button" class="link" id="wipe">清空这一天</button>':''}</div><div class="types">${Object.keys(TYPE).map(k=>`<button type="button" data-type="${k}" aria-pressed="${k==t}"><img alt="" src="${icon(k,s)}">${TYPE[k]}</button>`).join('')}</div>`+(t?forms[t]()+`<h3>朋友怎么打开它？</h3><div class="modes">${Core.MODES[t].map(m=>`<button type="button" data-mode="${m}" aria-pressed="${m==d.mode}"><b>${MODE[m][0]}</b><span>${MODE[m][1]}</span></button>`).join('')}</div>${d.mode=='jigsaw'?`<div class="seg" role="group" aria-label="拼图块数">${[3,4].map(n=>`<button type="button" data-size="${n}" aria-pressed="${(d.size||3)==n}">${n*n} 块</button>`).join('')}</div>`:''}${d.mode=='sudoku'?`<div class="seg" role="group" aria-label="数独难度">${[['easy','简单'],['mid','中等'],['hard','困难']].map(([k,t])=>`<button type="button" data-level="${k}" aria-pressed="${(d.level||'mid')==k}">${t}</button>`).join('')}</div>`:''}${d.mode=='checkin'?`<div class="seg" role="group" aria-label="离多近算到">${[[100,'100 米内'],[300,'300 米内'],[1000,'1 公里内']].map(([k,t])=>`<button type="button" data-radius="${k}" aria-pressed="${(d.radius||100)==k}">${t}</button>`).join('')}</div><div class="seg" role="group" aria-label="去不了怎么办">${[[0,'必须到现场'],[1,'去不了也能看']].map(([k,t])=>`<button type="button" data-skip="${k}" aria-pressed="${!!d.skip==!!k}">${t}</button>`).join('')}</div>`:''}<div class="row"><p id="miss" role="status"></p><button type="button" class="btn ghost" id="try">试玩这一天</button></div>`:'<p class="tip">先选一种礼物，再填内容。</p>');
+  $('editor').innerHTML=`<div class="row head"><h2>${Core.short(dates()[sel])}送什么？</h2>${t?'<button type="button" class="link" id="wipe">清空这一天</button>':''}</div><div class="types">${Object.keys(TYPE).map(k=>`<button type="button" data-type="${k}" aria-pressed="${k==t}"><img alt="" src="${icon(k)}">${TYPE[k]}</button>`).join('')}</div>`+(t?forms[t]()+`<h3>朋友怎么打开它？</h3><div class="modes">${Core.MODES[t].map(m=>`<button type="button" data-mode="${m}" aria-pressed="${m==d.mode}"><b>${MODE[m][0]}</b><span>${MODE[m][1]}</span></button>`).join('')}</div>${d.mode=='jigsaw'?`<div class="seg" role="group" aria-label="拼图块数">${[3,4].map(n=>`<button type="button" data-size="${n}" aria-pressed="${(d.size||3)==n}">${n*n} 块</button>`).join('')}</div>`:''}${d.mode=='sudoku'?`<div class="seg" role="group" aria-label="数独难度">${[['easy','简单'],['mid','中等'],['hard','困难']].map(([k,t])=>`<button type="button" data-level="${k}" aria-pressed="${(d.level||'mid')==k}">${t}</button>`).join('')}</div>`:''}${d.mode=='checkin'?`<div class="seg" role="group" aria-label="离多近算到">${[[100,'100 米内'],[300,'300 米内'],[1000,'1 公里内']].map(([k,t])=>`<button type="button" data-radius="${k}" aria-pressed="${(d.radius||100)==k}">${t}</button>`).join('')}</div><div class="seg" role="group" aria-label="去不了怎么办">${[[0,'必须到现场'],[1,'去不了也能看']].map(([k,t])=>`<button type="button" data-skip="${k}" aria-pressed="${!!d.skip==!!k}">${t}</button>`).join('')}</div>`:''}<div class="row"><p id="miss" role="status"></p><button type="button" class="btn ghost" id="try">试玩这一天</button></div>`:'<p class="tip">先选一种礼物，再填内容。</p>');
   status();
 }
 function status(){const m=Core.missing(cal.days[sel]);if($('miss')){$('miss').textContent=m;$('try').disabled=!!m}
@@ -59,7 +58,7 @@ function touch(){save();makeStage();strip();status()}
 function pick(i){sel=i;strip();editor();makeStage()}
 function basics(){
   $('to').value=cal.to;$('from').value=cal.from;$('start').value=cal.start;
-  for(const k of['style','theme','n'])document.querySelectorAll(`[name=${k}]`).forEach(e=>e.checked=e.value==cal[k]);
+  for(const k of['theme','n'])document.querySelectorAll(`[name=${k}]`).forEach(e=>e.checked=e.value==cal[k]);
   if(sel>=cal.n)sel=0;
 }
 function make(){
@@ -78,7 +77,7 @@ $('panel').addEventListener('input',e=>{const t=e.target,k=t.dataset.k;
 $('panel').addEventListener('change',async e=>{const t=e.target;
   if(t.id=='d-img'&&t.files[0]){const i=sel;try{cal.days[i].img=await shrink(t.files[0])}catch{return toast('这张图片打不开，换一张试试')}save();if(i==sel)editor();makeStage();strip();return}
   if(t.id=='start'){if(Core.isDate(t.value)){cal.start=t.value;save();pick(sel)}return}
-  if(['style','theme','n'].includes(t.name)){cal[t.name]=t.name=='n'?+t.value:t.value;if(sel>=cal.n)sel=0;save();pick(sel)}});
+  if(['theme','n'].includes(t.name)){cal[t.name]=t.name=='n'?+t.value:t.value;if(sel>=cal.n)sel=0;save();pick(sel)}});
 $('panel').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=cal.days[sel],x=b.dataset;
   if(x.day)return pick(+x.day);
   if(x.type){if(x.type!=d.type){// 换类型就是空白表单；换回来时还能找回这一天刚才填的
@@ -87,7 +86,7 @@ $('panel').addEventListener('click',async e=>{const b=e.target.closest('button')
   if(x.radius||x.skip){if(x.radius)d.radius=+x.radius;else d.skip=x.skip=='1';editor();touch();$('editor').querySelector(x.radius?`[data-radius="${x.radius}"]`:`[data-skip="${x.skip}"]`).focus();return}
   if(b.id=='wipe'){if(x.sure!='1'){x.sure='1';b.textContent='确定清空？再点一次';return}for(const t in TYPE)delete kept[sel+t];cal.days[sel]={};editor();touch();toast(Core.short(dates()[sel])+'已清空');return}
   if(b.id=='mine'){b.disabled=true;b.textContent='正在定位……';try{const p=await whereAmI();d.spot=`${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;if(p.acc>200)toast('定位不太准，请在地图上核对一下')}catch(e){toast(e.message)}if(cal.days[sel]==d)editor();touch();return}
-  if(b.id=='try'){const c={...cal,days:cal.days.slice(0,cal.n)},i=sel,date=dates()[i];return play({puzzle:Core.view(c,date,'try').days[i].puzzle,date,style:cal.style,fake:fakeAt(d),ask:async(a,g)=>Core.solve(c,date,i,a,g)})}
+  if(b.id=='try'){const c={...cal,days:cal.days.slice(0,cal.n)},i=sel,date=dates()[i];return play({puzzle:Core.view(c,date,'try').days[i].puzzle,date,fake:fakeAt(d),ask:async(a,g)=>Core.solve(c,date,i,a,g)})}
   if(b.id=='preview')return preview();
   if(b.id=='demo'||b.id=='clear'){if(cal.days.some(d=>d.type)&&x.sure!='1'){x.sure='1';const old=b.textContent;b.textContent='会盖掉现在的内容，再点一次';setTimeout(()=>{x.sure='';b.textContent=old},3500);return}cal=b.id=='demo'?await sample():blank();kept={};sel=0;save();make();return}
   if(b.id=='remove'){if(x.sure!='1'){x.sure='1';b.textContent='删掉就找不回来了，再点一次';return}try{await api('/api/edit/'+editKey,'DELETE');location.href='/'}catch(e){toast(e.message)}return}
@@ -119,7 +118,7 @@ async function tap(i,el){
   if(!d.open){el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');return toast(`${Core.short(d.date)}才能打开，还有 ${d.wait} 天`)}
   if(!d.puzzle)return toast('这一天还没填好');
   const me=friend,solved=me.done.has(d.date);
-  play({puzzle:d.puzzle,date:d.date,solved,style:me.v.style,fake:me.fake?.(i),async ask(a,g){
+  play({puzzle:d.puzzle,date:d.date,solved,fake:me.fake?.(i),async ask(a,g){
     // 打卡成功的位置只记在朋友自己的手机上，用来重看
     const k='spot-'+(me.id||'')+d.date,r=await me.solve(i,a||me.id&&store.get(k)||me[k]||'',g);if(r.ok&&a?.lat!=null){me[k]=a;if(me.id)store.set(k,a)}return r},done(type){if(!me.done.has(d.date)&&TYPE[type]){me.done.set(d.date,type);if(me.id)store.set('opened-'+me.id,Object.fromEntries(me.done));if(friend==me)friendStage()}}});
 }
@@ -144,8 +143,8 @@ async function boot(){
   try{
     if(m&&m[1]=='c'){const id=m[2],u='/api/c/'+id;return await openAs({id,view:()=>api(u),solve:(day,answer,giveup)=>api(u+'/solve','POST',{day,answer,giveup})})}
     if(m){editKey=m[2];cal=(await api('/api/edit/'+editKey)).cal;cal.days=Array.from({length:8},(_,i)=>cal.days[i]||{});return make()}
-  }catch(e){$('title').textContent='打不开这本日历';$('sub').textContent=e.message;$('panel').hidden=true;document.body.classList.add('view');drawStage({style:'book',theme:'winter',n:7},[]);return fit()}
-  const d=store.get(KEY);cal=d&&Core.isDate(d.start)&&Core.goodTz(d.tz)&&d.days?.length==8?{...blank(),...d,days:d.days.map(Core.cleanDay),...(store.get('crayon')?{}:{style:'book'})}:HOST?blank():await sample();store.set('crayon',1);make();
+  }catch(e){$('title').textContent='打不开这本日历';$('sub').textContent=e.message;$('panel').hidden=true;document.body.classList.add('view');drawStage({theme:'winter',n:7},[]);return fit()}
+  const d=store.get(KEY);cal=d&&Core.isDate(d.start)&&Core.goodTz(d.tz)&&d.days?.length==8?{...blank(),...d,days:d.days.map(Core.cleanDay)}:HOST?blank():await sample();make();
 }
 boot();
 }

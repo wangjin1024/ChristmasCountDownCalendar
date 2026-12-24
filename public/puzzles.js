@@ -15,8 +15,8 @@ function wireCode(root){const i=root.querySelector('.spot');if(i){const show=()=
 const bookLink=g=>{const own=webLink(g.link),u=own||(g.isbn?`https://book.douban.com/isbn/${g.isbn}/`:'');if(!u)return'';const db=/(^|\.)douban\.com$/.test(new URL(u).hostname);return`<a class="btn ghost" target="_blank" rel="noopener noreferrer" href="${esc(u)}">${db?'去豆瓣看看':'去看看这本书'}</a>`};
 const mapLink=s=>{const p=Core.geo(s);return p?`https://www.google.com/maps/search/?api=1&query=${p.join('%2C')}`:''};
 const listen=u=>webLink(u)?`<a class="btn ghost" target="_blank" rel="noopener noreferrer" href="${esc(webLink(u))}">去听听看</a>`:'';
-function giftHTML(g,style){
-  const p=t=>t?`<p>${esc(t)}</p>`:'',h=t=>t?`<h2 id="ct">${esc(t)}</h2>`:'',ic=`<img class="ic" alt="" src="${icon(g.type,style)}">`;
+function giftHTML(g){
+  const p=t=>t?`<p>${esc(t)}</p>`:'',h=t=>t?`<h2 id="ct">${esc(t)}</h2>`:'',ic=`<img class="ic" alt="" src="${icon(g.type)}">`;
   if(g.type=='photo')return`<div class="pola"><img alt="${esc(g.title||'照片')}" src="${esc(g.img)}"></div>${h(g.title||'送你一张照片')}${p(g.text)}`;
   if(g.type=='book')return`${g.img?`<img class="cover" alt="封面" src="${esc(g.img)}">`:ic}${h(g.title)}${g.author?`<small>${esc(g.author)}</small>`:''}${p(g.text)}${g.isbn?`<small>ISBN ${esc(g.isbn)}</small>`:''}${bookLink(g)}`;
   if(g.type=='music')return`${g.link?musicCode(g.link,true):ic}${h(g.title)}${g.artist?`<small>${esc(g.artist)}</small>`:''}${p(g.text)}${listen(g.link)}`;
@@ -33,10 +33,10 @@ const whereAmI=()=>new Promise((ok,no)=>{
 });
 let run=0;
 // ask(answer,giveup) → {ok,gift}；solved=true 时直接看礼物
-async function play({puzzle:q,date,solved,ask,style,done,fake}){
+async function play({puzzle:q,date,solved,ask,done,fake}){
   const id=++run,live=()=>id==run,card=$('card'),head=`<small class="day">${Core.short(date)}</small>`;
   const foot='<button class="btn" data-shut>收好</button>';
-  const show=(g,cheer)=>{if(!live())return;card.innerHTML=head+giftHTML(g,style)+`<div class="row">${foot}</div>`;wireCode(card);dlg().scrollTop=0;if(cheer)party()};
+  const show=(g,cheer)=>{if(!live())return;card.innerHTML=head+giftHTML(g)+`<div class="row">${foot}</div>`;wireCode(card);dlg().scrollTop=0;if(cheer)party()};
   const err=()=>{if(live())toast('网络不太好，再试一次')};
   const open=()=>{if(!dlg().open)dlg().showModal()};
   const reveal=async(giveup)=>{try{const r=await ask('',giveup);if(!r.ok)return toast(r.error||'再试一次');done?.(r.gift.type);show(r.gift,!solved);open()}catch{err()}};
@@ -54,13 +54,13 @@ async function play({puzzle:q,date,solved,ask,style,done,fake}){
   }
   if(q.mode=='scratch'){
     let r;try{r=await ask('')}catch{return err()}if(!r.ok)return toast(r.error||'再试一次');
-    frame('刮刮看，里面是什么？','用手指或鼠标刮开这层纸',`<div class="scratch"><div class="under" aria-hidden="true">${giftHTML(r.gift,style).replaceAll('id="ct"','')}</div><canvas id="foil"></canvas></div>`);
+    frame('刮刮看，里面是什么？','用手指或鼠标刮开这层纸',`<div class="scratch"><div class="under" aria-hidden="true">${giftHTML(r.gift).replaceAll('id="ct"','')}</div><canvas id="foil"></canvas></div>`);
     $('skip').hidden=false;$('skip').textContent='全部刮开';
     return scratch($('foil'),()=>{if(live()){done?.(r.gift.type);show(r.gift,true)}});
   }
   const hint=q.hint?`<p class="clue">提示：${esc(q.hint)}</p>`:'';
   if(q.mode=='checkin'){
-    frame('有个地方在等你','猜猜线索说的是哪里，走到那里打卡',`<img class="ic" alt="" src="${icon('place',style)}"><p class="wish">${esc(q.hint)}</p><button class="btn" id="here">我到了，打卡</button><p class="tip gap">会用到手机定位，只用来判断你到没到，不会保存</p>${fake?'<button class="link" id="fake">试玩：假装已经到了</button>':''}`);
+    frame('有个地方在等你','猜猜线索说的是哪里，走到那里打卡',`<img class="ic" alt="" src="${icon('place')}"><p class="wish">${esc(q.hint)}</p><button class="btn" id="here">我到了，打卡</button><p class="tip gap">会用到手机定位，只用来判断你到没到，不会保存</p>${fake?'<button class="link" id="fake">试玩：假装已经到了</button>':''}`);
     if(q.skip){$('skip').hidden=false;$('skip').textContent='去不了，直接看'}
     const go=async a=>{const r=await ask(a);if(!live())return;if(r.ok){done?.(r.gift.type);return show(r.gift,true)}if(r.locked)return toast(r.error);
       say(a.acc>1000?'定位太模糊了，请在手机设置里打开“精确位置”再试':`还没到，离那里${r.near}`);card.classList.remove('no-no');void card.offsetWidth;card.classList.add('no-no')};
