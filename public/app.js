@@ -42,10 +42,14 @@ async function sample(){
 
 /* ---------- 快速版：7 天都预设好，一次只问一个问题 ---------- */
 const PICKS=[{
+  music:['前奏一响，我就想到你','这首歌很像我们的那段日子','有句歌词，是我一直想对你说的','我难过的时候，是它陪着我','适合晚上一个人走路时听'],
+  book:['读到一半，我就想到你','里面有个人，特别像你','我低落的时候，它帮过我','想等你读完，和你聊聊结局','睡前读几页，刚刚好'],
   truth:['我对你的第一印象','一直没好意思告诉你的一件事','你做过最让我感动的事','我最佩服你的一点','我欠你的一句谢谢'],
   place:['我们第一次见面的地方','我们最常去的那家店','想带你去的地方'],
   plan:['一起去看一次日出','一起去一座没去过的城市','每个月好好吃一顿饭','一起学一样新东西'],
   bless:['愿你新的一年，有人陪你吃饭，有歌陪你走路，有好梦陪你睡觉。','愿你想做的事都做得成，不想做的事都推得掉。','谢谢你陪我走到这里，明年也请多多关照。']},{
+  music:['The intro plays and I think of you','It sounds like that time we shared','One line is what I\'ve always wanted to tell you','It kept me company when I was sad','Perfect for a walk alone at night'],
+  book:['Halfway through, I thought of you','Someone in it is so much like you','It helped me when I was feeling low','I want to talk about the ending with you','A few pages before bed is just right'],
   truth:['My first impression of you','Something I\'ve never quite told you','The most touching thing you\'ve done','What I admire most about you','A thank-you I owe you'],
   place:['The place where we first met','The spot we always go to','Somewhere I\'d love to take you'],
   plan:['Watch a sunrise together','Visit a city neither of us has seen','Have one really good meal every month','Learn something new together'],
@@ -54,10 +58,11 @@ let PICK;speak(()=>PICK=T(...PICKS));
 // 换语言后，没改过的短句跟着换
 const swapPicks=()=>{const[from,to]=T([PICKS[1],PICKS[0]],PICKS);for(const d of cal.days)for(const k of['title','hint','text']){const i=from[d.type]?.indexOf(d[k]);if(i>=0)d[k]=to[d.type][i]}};
 const picks=(t,k)=>`<div class="picks" role="group" aria-label="${T('点一个直接用','Tap one to use it')}">${PICK[t].map(x=>`<button type="button" data-fill="${k}" aria-pressed="${cal.days[sel][k]==x}">${x}</button>`).join('')}</div>`;
+const why=t=>`<div class="f"><span>${t}</span></div>`;
 let QUICK;speak(()=>QUICK=[
   ['photo',T('哪张照片，你一看就会笑？','Which photo always makes you smile?'),T('会切成拼图，TA 拼好才看得到','It becomes a jigsaw. They see it once it\'s solved'),(f,p)=>p(T('选一张照片','Choose a photo'))+f('text',T('背后的故事（可选）','The story behind it (optional)'),T('那天发生了什么','What happened that day?'),{area:1})],
-  ['music',T('哪首歌，想让 TA 也听听？','Which song should they hear?'),T('只写歌名就行','Just the title is enough'),f=>f('title',T('歌名','Song title'),T('例如：遇见','e.g. Here Comes the Sun'))+f('link',T('歌曲链接（可选，填了会变成神秘的码）','Song link (optional, turns it into a mystery code)'),T('粘贴 Spotify 或其他音乐链接','Paste a Spotify or other music link'),{at:'type="url" inputmode="url"'})],
-  ['book',T('哪本书，你想塞到 TA 手里？','Which book would you put in their hands?'),T('只写书名就行','Just the title is enough'),f=>f('title',T('书名','Book title'),T('例如：小王子','e.g. The Little Prince'))+f('isbn',T('ISBN（可选，填了会变成数独）','ISBN (optional, turns it into a sudoku)'),T('书背面条码下的 13 位数字','13 digits under the barcode on the back'),{at:'inputmode="numeric"'})],
+  ['music',T('哪首歌，想让 TA 也听听？','Which song should they hear?'),T('写下歌名，再说说为什么是它','Name the song, then say why'),f=>f('title',T('歌名','Song title'),T('例如：遇见','e.g. Here Comes the Sun'))+why(T('为什么想让 TA 听这首？','Why this song?'))+picks('music','text')+f('text',T('也可以自己写','Or write your own'),T('第一次听到它是什么时候？让你想起了什么？','When did you first hear it? What does it remind you of?'),{area:1})+f('link',T('歌曲链接（可选，填了会变成神秘的码）','Song link (optional, turns it into a mystery code)'),T('粘贴 Spotify 或其他音乐链接','Paste a Spotify or other music link'),{at:'type="url" inputmode="url"'})],
+  ['book',T('哪本书，你想塞到 TA 手里？','Which book would you put in their hands?'),T('写下书名，再说说为什么是它','Name the book, then say why'),f=>f('title',T('书名','Book title'),T('例如：小王子','e.g. The Little Prince'))+why(T('为什么想让 TA 读这本？','Why this book?'))+picks('book','text')+f('text',T('也可以自己写','Or write your own'),T('哪一段打动了你？为什么觉得 TA 会喜欢？','Which part moved you? Why would they like it?'),{area:1})+f('isbn',T('ISBN（可选，填了会变成数独）','ISBN (optional, turns it into a sudoku)'),T('书背面条码下的 13 位数字','13 digits under the barcode on the back'),{at:'inputmode="numeric"'})],
   ['place',T('选一个地方，让 TA 去打卡','Pick a place for them to visit'),T('TA 只看到线索，走到那里才揭晓','They only see a clue until they get there'),f=>placeHTML()+f('title',T('地点名字（到了才显示）','Place name (shown on arrival)'),T('搜到后会自动填','Filled in when you search'))+'<div class="f"><span>'+T('给 TA 的线索','A clue for them')+'</span></div>'+picks('place','hint')+f('hint',T('也可以自己写线索','Or write your own clue'),T('例如：我们第一次一起看海的地方','e.g. Where we first saw the sea together'))+f('text',T('到了以后告诉 TA（可选）','A message for when they arrive (optional)'),T('一段回忆，或者：礼物藏在长椅下面','A memory, or: the gift is under the bench'),{area:1})],
   ['truth',T('说一句真心话','Say something from the heart'),T('选一个话题，写下你的回答','Pick a topic and write your answer'),f=>picks('truth','title')+f('title',T('话题','Topic'),T('也可以自己写一个','Or write your own'))+f('text',T('你的真心话','Your answer'),T('写给 TA 看的，放心说','It\'s just for them, so say it'),{area:1})],
   ['plan',T('明年想和 TA 一起做什么？','What do you want to do together next year?'),T('点一个，或者自己写','Tap one or write your own'),f=>picks('plan','title')+f('title',T('约定','The plan'),T('例如：一起去看日出','e.g. Watch a sunrise together'))],
@@ -153,7 +158,9 @@ $('panel').addEventListener('click',async e=>{const b=e.target.closest('button')
   if(x.fill){d[x.fill]=b.textContent;$('d-'+x.fill).value=d[x.fill];return touch()}
   if(b.id=='q-back')return step(cal.quick-1);
   if(b.id=='q-skip')return step(cal.quick+1);
-  if(b.id=='q-next'){const m=cal.quick?Core.missing(d):cal.to.trim()?'':T('写上朋友的名字吧','Add your friend\'s name first');if(m){toast(m);return(cal.quick?$('editor').querySelector(d.type=='place'&&!d.spot?'#find':'[data-k]'):$('to')).focus()}return step(cal.quick+1)}
+  if(b.id=='q-next'){const m=cal.quick?Core.missing(d):cal.to.trim()?'':T('写上朋友的名字吧','Add your friend\'s name first');if(m){toast(m);return(cal.quick?$('editor').querySelector(d.type=='place'&&!d.spot?'#find':'[data-k]'):$('to')).focus()}// 歌和书只有名字会有点冷清：提醒一次，再点就放行
+    if(['music','book'].includes(d.type)&&cal.quick&&!d.text?.trim()&&x.asked!='1'){x.asked='1';toast(T('加一句为什么，TA 会更开心。点一句就行','Add a line about why. Just tap one'));return}
+    return step(cal.quick+1)}
   if(b.id=='q-leave'){delete cal.quick;if(!written())cal.days=blank().days;save();return make()}
   if(b.id=='quick'){if(written()&&x.sure!='1'){x.sure='1';b.textContent=T('会盖掉现在的内容，再点一次','This replaces what you have. Tap again');setTimeout(()=>label(b),3500);return}return startQuick()}
   if(x.type){if(x.type!=d.type){// 换类型就是空白表单；换回来时还能找回这一天刚才填的
