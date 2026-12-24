@@ -11,12 +11,14 @@ function sceneArt(style,theme,n){
   return{c,k,art:(theme=='winter'?winterScene:summerScene)(k,c)};
 }
 const BOX=[0,-300,1600,1480];
+// 字体按风格加载，按用到的字分片下载；没下载完先用系统字体
+function loadFont(style){if($('font-'+style))return;const l=document.createElement('link');l.id='font-'+style;l.rel='stylesheet';l.href=`fonts/${style}.css`;document.head.append(l)}
 let drawn='';
 // days: [{date, open, icon, can, sel}]；同一场景只重画窗户状态
 function drawStage(cal,days){
   const{style,theme,n}=cal,key=[style,theme,n].join(),w=$('world');
   if(key!=drawn){
-    drawn=key;const{c,k,art}=sceneArt(style,theme,n),b=document.body;b.classList.toggle('book',style=='book');b.classList.toggle('paper',style!='book');
+    drawn=key;loadFont(style);const{c,k,art}=sceneArt(style,theme,n),b=document.body;b.classList.toggle('book',style=='book');b.classList.toggle('paper',style!='book');
     for(const[a,v]of[['sky',c.sky],['title',c.title],['acc',c.acc],['acc2',c.acc2]])b.style.setProperty('--'+a,v);
     const pic=a=>`<img alt="" src="${picture(k,BOX,a,true)}">`;
     const doors=k.doors.map(([x,y,ww,h],i)=>{
