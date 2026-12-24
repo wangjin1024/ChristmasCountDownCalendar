@@ -31,8 +31,8 @@ const rough=(c,w)=>picture([0,0,160,160],`<g fill="none" stroke="${c}" stroke-li
 const dress=c=>{for(const[k,v]of Object.entries({wax:wax(c.acc,'#5a1420'),honey:wax('#ffdc8a','#d98a2b'),cream:wax('#fffaf0','#ecd9b4',0),'r-ink':rough(INK,9),'r-acc':rough(c.acc,13),'r-line':rough('#b89468',8)}))document.body.style.setProperty('--'+k,`url("${v}")`)};
 const BOX=[0,-300,1600,1480];
 let drawn='',last;
-// 画面放大多少；竖屏时露出中间 560 宽
-const zoom=()=>{const m=$('stage'),W=m.clientWidth,H=m.clientHeight,s=Math.max(W/1600,Math.min(H/1000,W/560));return{W,H,s,tall:W/s<760}};
+// 画面放大多少；竖屏时露出中间 650 宽
+const zoom=()=>{const m=$('stage'),W=m.clientWidth,H=m.clientHeight,s=Math.max(W/1600,Math.min(H/1000,W/650));return{W,H,s,tall:W/s<800}};
 // days: [{date, open, icon, can, sel}]；同一场景只重画窗户状态
 function drawStage(cal,days){
   last=[cal,days];const{theme,n}=cal,{tall}=zoom(),key=theme+n+tall,w=$('world');
