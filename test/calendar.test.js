@@ -34,6 +34,11 @@ test('打卡：到了才揭晓，不透露位置，不能跳过',()=>{
   assert.ok(s(spot({skip:true}),'',true).ok);assert.equal(Core.solve(c,'2026-12-28',5,{lat:1.2868,lng:103.8545}).locked,true);
 });
 test('以前存成剪纸的日历照样能打开',()=>{const o={...c,style:'paper'};assert.ok(!('style' in Core.view(o,'2026-12-24')));assert.ok(!('style' in Core.clean(o)))});
+test('真心话：要有话题和回答，刮开前不透露',()=>{
+  const mk=o=>({...sample(),days:sample().days.map((d,i)=>i==5?{type:'truth',mode:'scratch',title:'第一印象',text:'很酷',...o}:d)}),c=Core.clean(mk());
+  assert.deepEqual(Core.view(c,'2026-12-31').days[5].puzzle,{mode:'scratch'});assert.equal(Core.solve(c,'2026-12-31',5,'').gift.text,'很酷');assert.throws(()=>Core.clean(mk({text:''})),/还缺回答/);
+  for(const type of['book','music','place'])assert.deepEqual(Core.view(Core.clean(mk({type,title:'秘密'})),'2026-12-31').days[5].puzzle,{mode:'scratch'});
+});
 test('ISBN 校验',()=>{assert.equal(Core.isbn13('0156012197'),'9780156012195');assert.equal(Core.isbn13('9780156012196'),'')});
 test('时区决定今天是哪天',()=>{const n=new Date('2026-12-24T17:00:00Z');assert.equal(Core.todayIn('Asia/Singapore',n),'2026-12-25');assert.equal(Core.todayIn('America/New_York',n),'2026-12-24')});
 test('拒绝危险链接和没填完的日历',()=>{const a=sample();a.days[3].link='javascript:alert(1)';assert.throws(()=>Core.clean(a),/链接/);const b=sample();b.days[5]={};assert.throws(()=>Core.clean(b),/12月29日/)});

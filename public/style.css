@@ -47,7 +47,7 @@ label:has(:checked),.seg [aria-pressed=true]{background:var(--acc);color:#fff}fi
 .date{display:grid;padding:6px 0;border:2px solid var(--line);border-radius:9px;background:#fff;line-height:1.15}.date b{font-size:22px;font-weight:400}.date span{font-size:13px;color:#75594b;white-space:nowrap}
 .date[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}.date[aria-pressed=true] span{color:#fff}
 #editor{display:grid;gap:12px}#editor h2{margin:4px 0 0;font-size:25px;line-height:1.2;font-weight:inherit}#editor h3{margin:4px 0 -4px;font-size:19px;font-weight:400}
-.types{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}.types button{display:grid;justify-items:center;padding:7px 2px;border:2px solid var(--line);border-radius:12px;background:#fff}.types img{width:44px;height:44px}#editor .where{justify-content:flex-start;margin:-4px 0}.where a{display:grid;align-items:center}
+.types{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}.types button{width:calc(25% - 5px);display:grid;justify-items:center;padding:7px 2px;border:2px solid var(--line);border-radius:12px;background:#fff}.types img{width:44px;height:44px}#editor .where{justify-content:flex-start;margin:-4px 0}.where a{display:grid;align-items:center}
 .modes{display:grid;gap:6px}.modes button{display:grid;text-align:start;padding:8px 14px;border:2px solid var(--line);border-radius:12px;background:#fff;line-height:1.35}.modes b{font-weight:400;font-size:18px}.modes span{font-size:15px;color:#75594b}
 .types [aria-pressed=true],.modes [aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
 .up{display:flex;align-items:center;gap:14px}.up img{height:92px;max-width:150px;object-fit:cover;border:5px solid #fff;box-shadow:0 2px 7px #0004;transform:rotate(-2deg)}
@@ -112,4 +112,18 @@ body.crayon:is(body) .grid{border-image:var(--r-ink) 25%/16px/4px round;overflow
 input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;height:46px;line-height:24px}
 input[type=date]::-webkit-date-and-time-value{margin:0;text-align:start}
 @media(max-width:860px){#panel{overflow-x:clip}}
-@media(max-width:359px){.pair.wide{grid-template-columns:minmax(0,1fr)}.types{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:359px){.pair.wide{grid-template-columns:minmax(0,1fr)}}
+
+/* 快速版：一屏一个问题 */
+#basics{display:flex;flex-direction:column;gap:14px}
+.quick :is(#strip,#bar,.small,#days),.quick:not(.q0) #basics{display:none}.quick.q8 #bar{display:flex}.quick .pair.wide{grid-template-columns:minmax(0,1fr)}
+.quick #editor{gap:16px;padding-bottom:20px}#q-t:focus{outline:none}
+.ask{display:flex;align-items:center;gap:14px}.ask img{width:76px;height:76px;flex:none}.ask small{color:#75594b;font-size:16px}.ask h2{margin:0 0 4px!important}
+.dots{display:flex;gap:6px}.dots i{flex:1;height:9px;border-radius:6px 4px 7px 5px;background:#eadbbd}.dots .on{background:var(--acc) var(--wax) center/420px 130px}
+.picks{display:flex;flex-wrap:wrap;gap:8px}.picks button{min-height:44px;padding:7px 14px;text-align:start;border:2px solid;border-image:var(--r-line) 25%/14px/3px stretch;border-radius:10px;background:#fff;line-height:1.4}
+.picks [aria-pressed=true]{border-image-source:var(--r-acc);background:#fff3cf var(--honey) center/420px 130px}
+.nav .btn{min-width:132px;margin-left:auto}
+.sum{display:grid;gap:6px}.sum button{display:flex;align-items:center;gap:10px;min-height:48px;padding:3px 12px;border:2px solid;border-image:var(--r-line) 25%/14px/3px stretch;border-radius:10px;background:#fff;text-align:start}.sum img{width:36px;height:36px}.sum b{font-weight:400;white-space:nowrap}.sum span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#75594b}.sum .todo{color:#a8322c}
+@media(max-width:860px){body.quick:not(.view) #stage{height:36vh;min-height:270px}}
+.quick:not(.q8) .nav{position:sticky;bottom:0;z-index:2;margin:auto -22px 0;padding:10px 22px;background:#fffaf0;border-top:2px solid var(--line)}.quick:not(.q8) #editor{flex:1;grid-template-rows:auto;align-content:start;padding-bottom:0}
+@media(max-width:860px){.quick:not(.view) main{min-height:100dvh;display:flex!important;flex-direction:column}.quick #panel{flex:1}.quick:not(.q8) .nav{margin:0 -16px;padding:10px 16px}}

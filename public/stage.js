@@ -1,6 +1,6 @@
 // 舞台：把场景画成房子，窗户是按钮。只负责显示，不管规则。
-const ICON={photo:'photo',book:'book',music:'song',bless:'thanks',plan:'moment',place:'place'};
-const TYPE={photo:'照片',book:'书',music:'音乐',bless:'祝福',plan:'约定',place:'地点'};
+const ICON={photo:'photo',book:'book',music:'song',bless:'thanks',plan:'moment',place:'place',truth:'truth'};
+const TYPE={photo:'照片',book:'书',music:'音乐',bless:'祝福',plan:'约定',place:'地点',truth:'真心话'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const $=i=>document.getElementById(i);
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;

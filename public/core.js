@@ -1,9 +1,9 @@
 // 规则核心：浏览器和服务器共用。日期锁、谜题出题、判题都在这里。
 (function(root,make){typeof module=='object'&&module.exports?module.exports=make():root.Core=make()})(this,()=>{
-const MODES={photo:['direct','jigsaw'],book:['direct','sudoku'],music:['direct','code'],bless:['direct','scratch'],plan:['direct','scratch'],place:['direct','checkin']};
-const FIELDS={photo:{title:40,text:300},book:{title:60,author:40,isbn:20,link:400,hint:120,text:300},music:{title:60,artist:40,link:400,hint:120,text:300},bless:{text:300},plan:{title:60,when:40,text:300},place:{title:60,spot:900,hint:200,text:300}};
-const NEED={photo:['img'],book:['title'],music:['title'],bless:['text'],plan:['title'],place:['title']};
-const LABEL={img:'照片',title:'名字',text:'祝福',isbn:'ISBN',link:'歌曲链接',spot:'位置',hint:'线索'};
+const MODES={photo:['direct','jigsaw'],book:['direct','sudoku','scratch'],music:['direct','code','scratch'],bless:['direct','scratch'],plan:['direct','scratch'],place:['direct','checkin','scratch'],truth:['direct','scratch']};
+const FIELDS={photo:{title:40,text:300},book:{title:60,author:40,isbn:20,link:400,hint:120,text:300},music:{title:60,artist:40,link:400,hint:120,text:300},bless:{text:300},plan:{title:60,when:40,text:300},place:{title:60,spot:900,hint:200,text:300},truth:{title:60,text:300}};
+const NEED={photo:['img'],book:['title'],music:['title'],bless:['text'],plan:['title'],place:['title'],truth:['title','text']};
+const LABEL={img:'照片',title:'名字',text:'祝福',isbn:'ISBN',link:'歌曲链接',spot:'位置',hint:'线索'},SAY={plan:{title:'约定'},truth:{title:'话题',text:'回答'}};
 class Bad extends Error{}
 const str=(v,n)=>typeof v=='string'?v.trim().slice(0,n):'';
 const isDate=s=>/^\d{4}-\d\d-\d\d$/.test(s)&&!isNaN(Date.parse(s+'T00:00:00Z'))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)==s;
@@ -80,7 +80,7 @@ function sudoku(isbn,level,seed){
 function missing(d){
   if(!d||!MODES[d.type])return'还没选礼物';
   const need=[...NEED[d.type]];if(d.mode=='sudoku')need.push('isbn');if(d.mode=='code')need.push('link');if(d.mode=='checkin')need.push('spot','hint');
-  for(const k of need)if(!d[k])return'还缺'+(d.type=='plan'&&k=='title'?'约定':LABEL[k]);
+  for(const k of need)if(!d[k])return'还缺'+(SAY[d.type]?.[k]||LABEL[k]);
   if(d.spot&&!geo(d.spot))return'看不懂这个位置，请贴经纬度';
   if(d.isbn&&!isbn13(d.isbn))return'ISBN 不对，请核对一下';
   if(d.link&&!/^https?:\/\/[^\s]+$/i.test(d.link))return'链接要以 https:// 开头';

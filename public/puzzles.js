@@ -21,6 +21,7 @@ function giftHTML(g){
   if(g.type=='book')return`${g.img?`<img class="cover" alt="封面" src="${esc(g.img)}">`:ic}${h(g.title)}${g.author?`<small>${esc(g.author)}</small>`:''}${p(g.text)}${g.isbn?`<small>ISBN ${esc(g.isbn)}</small>`:''}${bookLink(g)}`;
   if(g.type=='music')return`${g.link?musicCode(g.link,true):ic}${h(g.title)}${g.artist?`<small>${esc(g.artist)}</small>`:''}${p(g.text)}${listen(g.link)}`;
   if(g.type=='place')return`${g.img?`<div class="pola"><img alt="${esc(g.title)}" src="${esc(g.img)}"></div>`:ic}${h(g.title)}${p(g.text)}${mapLink(g.spot)?`<a class="btn ghost" target="_blank" rel="noopener noreferrer" href="${esc(mapLink(g.spot))}">在地图上看</a>`:''}`;
+  if(g.type=='truth')return`${ic}<small>真心话</small>${h(g.title)}<p class="wish">${esc(g.text)}</p>`;
   if(g.type=='plan')return`${ic}<small>我们约好了</small>${h(g.title)}${g.when?`<small>${esc(g.when)}</small>`:''}${p(g.text)}`;
   return`${ic}<h2 id="ct" class="sr">祝福</h2><p class="wish">${esc(g.text)}</p>`;
 }
