@@ -8,7 +8,9 @@ let MODE;speak(()=>MODE=T(
   {direct:['Just open it','It\'s right there behind the window'],jigsaw:['Jigsaw','Cut into pieces. They see it once it\'s put together'],sudoku:['Sudoku code','The colored squares of a 9×9 sudoku spell out a number, which turns out to be an ISBN'],code:['Mystery code','They only find out it\'s a song by scanning it'],checkin:['Check in','They have to go there. It opens when their phone\'s location matches'],scratch:['Scratch card','Scratch off a layer of paper to see what\'s written']}));
 let kept={};
 let cal=null,sel=0,editKey='',screen='make',friend=null;
-const blank=()=>({to:'',from:'',theme:'summer',n:8,start:Core.todayIn(tz),tz,days:Array.from({length:8},()=>({}))});
+// 默认从 2026 年 12 月 25 日开始；过了那天就从当天开始，免得一打开就有过期的窗
+const FIRST='2026-12-25',firstDay=()=>{const d=Core.todayIn(tz);return d>FIRST?d:FIRST};
+const blank=()=>({to:'',from:'',theme:'summer',n:8,start:firstDay(),tz,days:Array.from({length:8},()=>({}))});
 async function api(p,method='GET',body){const r=await fetch(p,{method,headers:{'X-Lang':T('zh','en'),...(body?{'Content-Type':'application/json'}:{})},body:body&&JSON.stringify(body)}),o=await r.json();if(!r.ok&&!o.locked)throw new Error(o.error||T('出错了','Something went wrong'));return o}
 
 /* ---------- 示例 ---------- */
@@ -26,7 +28,7 @@ async function sample(){
    {type:'plan',mode:'scratch',title:'一起去看一次日出',when:'明年春天',text:'我负责闹钟，你负责早餐。'},
    {type:'place',mode:'checkin',radius:300,skip:true,title:'鱼尾狮公园',spot:'1.2868, 103.8545',hint:'有位朋友天天对着海湾吐水，我们第一张合照就在它面前。',text:'那天的风很大，照片里我们头发都是乱的。再来拍一张吧。'},
    {type:'photo',mode:'direct',size:3,img:b,title:'门口的雪人',text:'以后找个下雪的地方，我们也堆一个。'},
-   {type:'bless',mode:'direct',text:'今年最后一扇窗也打开了。谢谢你陪我走到这里，明年也请多多关照。'}],
+   {type:'bless',mode:'direct',text:'最后一扇窗也打开了。谢谢你陪我走到这里，明年也请多多关照。'}],
    [{type:'photo',mode:'jigsaw',size:3,img:a,title:'Otter by the sea',text:'It has an ice cream. It does summer better than we do.'},
    {type:'music',mode:'code',title:'Here Comes the Sun',artist:'The Beatles',link:'https://open.spotify.com/search/The%20Beatles%20Here%20Comes%20The%20Sun',hint:'Turn the sound up',text:'Put your headphones on and take a slow walk by the sea.'},
    {type:'book',mode:'sudoku',level:'mid',title:'The Little Prince',author:'Antoine de Saint-Exupéry',isbn:'9780156012195',hint:'No rush. The colored squares are all you need',text:'A few pages before bed is just right.'},
@@ -34,7 +36,7 @@ async function sample(){
    {type:'plan',mode:'scratch',title:'Watch a sunrise together',when:'Next spring',text:'I\'ll set the alarm, you bring breakfast.'},
    {type:'place',mode:'checkin',radius:300,skip:true,title:'Merlion Park',spot:'1.2868, 103.8545',hint:'Someone here spouts water into the bay all day long. We took our first photo together right in front.',text:'It was so windy that our hair is a mess in the photo. Let\'s take another one.'},
    {type:'photo',mode:'direct',size:3,img:b,title:'The snowman at the door',text:'Let\'s find somewhere snowy and build one too.'},
-   {type:'bless',mode:'direct',text:'The last window of the year is open. Thank you for coming this far with me. Here\'s to next year.'}]);
+   {type:'bless',mode:'direct',text:'The last window is open. Thank you for coming this far with me. Here\'s to next year.'}]);
   return c;
 }
 

@@ -63,6 +63,20 @@ test('服务器：创建、锁定、过了零点解锁、编辑、删除',async(
     assert.equal((await j('/api/edit/'+key,'DELETE'))[0],200);assert.equal((await j('/api/c/'+id))[0],404);
   }finally{s.close();s.closeAllConnections();fs.rmSync(dir,{recursive:true})}
 });
+test('频率限制：新建每小时 10 本，换实例也算数，过一小时恢复',async()=>{
+  const{handler}=require('../server.js'),{limiter,who}=require('../limit.js'),m=new Map(),store={async load(k){return m.get(k)??null},async save(k,v){m.set(k,v)}};
+  let now=new Date('2026-12-25T00:00:00Z');
+  const call=async(h,body,ip='1.1.1.1',method='POST',url='/api/calendars')=>{const r={h:{},setHeader(k,v){r.h[k]=v},writeHead(s){r.s=s},end(b){r.b=JSON.parse(b)}};await h({url,method,body,headers:{'x-real-ip':ip}},r);return r};
+  const mk=()=>handler({store,now:()=>now,ip:q=>q.headers['x-real-ip']}),h=mk();
+  assert.equal((await call(h,{})).s,400);
+  for(let i=0;i<10;i++)assert.equal((await call(h,sample())).s,201);
+  for(const x of[h,mk()]){const r=await call(x,sample());assert.equal(r.s,429);assert.equal(r.h['Retry-After'],3600);assert.match(r.b.error,/60 分钟/)}
+  assert.equal((await call(h,sample(),'2.2.2.2')).s,201);assert.ok(![...m.keys()].join().includes('1.1.1.1'));
+  assert.equal((await call(h,null,'1.1.1.1','GET','/api/c/'+[...m.keys()].find(k=>k.startsWith('limit-')))).s,404);
+  now=new Date(+now+36e5);assert.equal((await call(mk(),sample())).s,201);
+  const l=limiter(store);for(let i=0;i<120;i++)assert.equal(l.any('3.3.3.3',0),0);assert.equal(l.any('3.3.3.3',0),60);assert.equal(l.any('3.3.3.3',6e4),0);
+  assert.equal(who('2001:db8:1:2:3::4'),who('2001:0db8:1:2::9'));assert.notEqual(who('2001:db8:1:2::1'),who('2001:db8:1:3::1'));assert.equal(who('::ffff:1.2.3.4'),'1.2.3.4');
+});
 test('Vercel Blob 存储：私有、不走缓存、能改能删',async()=>{
   const m=new Map(),seen=[];const sdk={async get(p,o){seen.push(o);return m.has(p)?{stream:new Blob([m.get(p)]).stream()}:null},async put(p,b,o){seen.push(o);m.set(p,b)},async del(p){m.delete(p)}};
   const s=require('../store.js').blob(sdk);assert.equal(await s.load('a'),null);await s.save('a',{x:1});assert.deepEqual(await s.load('a'),{x:1});await s.remove('a');assert.equal(await s.load('a'),null);
