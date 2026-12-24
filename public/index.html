@@ -1,28 +1,32 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
-<script>if(/^\/[ce]\//.test(location.pathname))document.write('<base href="/">')</script>
-<title>新年倒数日历</title>
-<meta name="claude:search" content="A Chinese maker for a personal 7 or 8 day countdown calendar, like an advent calendar. Choose a crayon house in winter or Singapore summer, fill each dated window with a photo, book, song, blessing or promise, and turn it into a jigsaw, guessing game or scratch card. Preview any date as the friend would see it.">
+<script>if(/^\/[ce]\//.test(location.pathname))document.write('<base href="/">')
+// 语言：朋友的链接里写了什么就用什么（没写是中文）；制作页先看链接，再看上次选的，最后看浏览器
+{let l=new URLSearchParams(location.search).get('lang');
+if(!/^\/c\//.test(location.pathname))try{l?localStorage.setItem('cal-lang',l):l=localStorage.getItem('cal-lang')||(/^zh/i.test(navigator.language)?'zh':'en')}catch{l||=/^zh/i.test(navigator.language)?'zh':'en'}
+document.documentElement.lang=l=='en'?'en':'zh-CN'}</script>
+<title data-en="New Year Countdown">新年倒数日历</title>
+<meta name="claude:search" content="A Chinese and English maker for a personal 7 or 8 day countdown calendar, like an advent calendar. Choose a crayon house in winter or Singapore summer, fill each dated window with a photo, book, song, blessing or promise, and turn it into a jigsaw, guessing game or scratch card. Preview any date as the friend would see it.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="crayon">
 <main>
-<section id="stage"><header><div><h1 id="title">新年倒数日历</h1><p id="sub">正在搭小屋……</p></div></header><div id="world"></div><div id="air" aria-hidden="true"></div>
-<div id="foot"><button class="btn" id="keep" hidden>全部拆开啦，做成纪念图</button><a class="btn ghost" id="own" href="/" hidden>我也要做一本</a></div>
-<div id="sim" hidden><span>假装今天是</span><button id="prev" aria-label="前一天">‹</button><b id="sim-day" aria-live="polite"></b><button id="next" aria-label="后一天">›</button><button id="back">回去编辑</button></div></section>
+<section id="stage"><header><div><h1 id="title" data-en="New Year Countdown">新年倒数日历</h1><p id="sub" data-en="Building the house…">正在搭小屋……</p></div></header><div id="world"></div><div id="air" aria-hidden="true"></div>
+<div id="foot"><button class="btn" id="keep" hidden data-en="All open! Make a keepsake">全部拆开啦，做成纪念图</button><a class="btn ghost" id="own" href="/" hidden data-en="Make your own">我也要做一本</a><button class="btn ghost" id="lang" lang="en" data-en="中文">English</button></div>
+<div id="sim" hidden><span data-en="Pretend it's">假装今天是</span><button id="prev" aria-label="前一天" data-en-aria="Previous day">‹</button><b id="sim-day" aria-live="polite"></b><button id="next" aria-label="后一天" data-en-aria="Next day">›</button><button id="back" data-en="Back to editing">回去编辑</button></div></section>
 <section id="panel" hidden>
-<button class="btn" id="quick">一分钟快速做：只回答 7 个问题</button>
+<button class="btn" id="quick" data-en="Make one in a minute: just 7 questions">一分钟快速做：只回答 7 个问题</button>
 <div id="basics">
-<div class="pair"><label class="f" for="to"><span>送给谁</span><input id="to" maxlength="16" placeholder="朋友的名字" autocomplete="off"></label><label class="f" for="from"><span>你的名字</span><input id="from" maxlength="16" placeholder="可以不写" autocomplete="off"></label></div>
-<div class="pair wide"><fieldset aria-label="主题"><label><input type="radio" name="theme" id="t-winter" value="winter">冬季小屋</label><label><input type="radio" name="theme" id="t-summer" value="summer">新加坡夏天</label></fieldset><fieldset id="days" aria-label="天数"><label><input type="radio" name="n" id="n-7" value="7">7 天</label><label><input type="radio" name="n" id="n-8" value="8">8 天</label></fieldset></div>
-<label class="f" for="start"><span>第一扇窗的日期</span><input type="date" id="start"></label>
+<div class="pair"><label class="f" for="to"><span data-en="For">送给谁</span><input id="to" maxlength="24" placeholder="朋友的名字" data-en-ph="Friend's name" autocomplete="off"></label><label class="f" for="from"><span data-en="Your name">你的名字</span><input id="from" maxlength="24" placeholder="可以不写" data-en-ph="Optional" autocomplete="off"></label></div>
+<div class="pair wide"><fieldset aria-label="主题" data-en-aria="Theme"><label><input type="radio" name="theme" id="t-winter" value="winter"><span data-en="Winter cabin">冬季小屋</span></label><label><input type="radio" name="theme" id="t-summer" value="summer"><span data-en="Singapore summer">新加坡夏天</span></label></fieldset><fieldset id="days" aria-label="天数" data-en-aria="Number of days"><label><input type="radio" name="n" id="n-7" value="7"><span data-en="7 days">7 天</span></label><label><input type="radio" name="n" id="n-8" value="8"><span data-en="8 days">8 天</span></label></fieldset></div>
+<label class="f" for="start"><span data-en="Date of the first window">第一扇窗的日期</span><input type="date" id="start"></label>
 </div>
-<div id="strip" role="group" aria-label="选择日期"></div>
+<div id="strip" role="group" aria-label="选择日期" data-en-aria="Choose a day"></div>
 <div id="editor"></div>
-<div id="bar"><span id="left" role="status"></span><button class="btn ghost" id="preview">预览</button><button class="btn" id="send">生成分享链接</button></div>
-<div class="row small"><button class="link" id="keep-try">看看纪念图</button><button class="link" id="demo">填入示例</button><button class="link" id="clear">清空重来</button><button class="link" id="remove" hidden>删除这本日历</button></div>
+<div id="bar"><span id="left" role="status"></span><button class="btn ghost" id="preview" data-en="Preview">预览</button><button class="btn" id="send" data-en="Create link">生成分享链接</button></div>
+<div class="row small"><button class="link" id="keep-try" data-en="See the keepsake">看看纪念图</button><button class="link" id="demo" data-en="Fill in an example">填入示例</button><button class="link" id="clear" data-en="Start over">清空重来</button><button class="link" id="remove" hidden data-en="Delete this calendar">删除这本日历</button></div>
 </section></main>
 <div id="toast" role="status"></div>
 <dialog id="dlg" aria-labelledby="ct"><div class="card" id="card"></div></dialog>

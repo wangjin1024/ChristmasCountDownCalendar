@@ -39,6 +39,11 @@ test('真心话：要有话题和回答，刮开前不透露',()=>{
   assert.deepEqual(Core.view(c,'2026-12-31').days[5].puzzle,{mode:'scratch'});assert.equal(Core.solve(c,'2026-12-31',5,'').gift.text,'很酷');assert.throws(()=>Core.clean(mk({text:''})),/还缺回答/);
   for(const type of['book','music','place'])assert.deepEqual(Core.view(Core.clean(mk({type,title:'秘密'})),'2026-12-31').days[5].puzzle,{mode:'scratch'});
 });
+test('英文：报错和日期跟着请求的语言走，默认中文',()=>{
+  const b=sample();b.days[5]={};assert.throws(()=>Core.clean(b,true,'en'),{message:'Dec 29: No gift chosen yet'});assert.throws(()=>Core.clean(b),/12月29日/);
+  assert.equal(Core.solve(c,'2026-12-24',1,'',false,'en').error,'This one opens on Dec 25');
+  assert.equal(Core.solve(spot(),'2026-12-31',5,{lat:1.2898,lng:103.8545},false,'en').near,'less than 500 m');
+});
 test('ISBN 校验',()=>{assert.equal(Core.isbn13('0156012197'),'9780156012195');assert.equal(Core.isbn13('9780156012196'),'')});
 test('时区决定今天是哪天',()=>{const n=new Date('2026-12-24T17:00:00Z');assert.equal(Core.todayIn('Asia/Singapore',n),'2026-12-25');assert.equal(Core.todayIn('America/New_York',n),'2026-12-24')});
 test('拒绝危险链接和没填完的日历',()=>{const a=sample();a.days[3].link='javascript:alert(1)';assert.throws(()=>Core.clean(a),/链接/);const b=sample();b.days[5]={};assert.throws(()=>Core.clean(b),/12月29日/)});
@@ -51,6 +56,7 @@ test('服务器：创建、锁定、过了零点解锁、编辑、删除',async(
     now=new Date('2026-12-24T16:00:00Z');
     assert.equal((await j(`/api/c/${id}/solve`,'POST',{day:1,answer:''}))[1].gift.title,'《小王子》');
     assert.equal((await j('/api/edit/'+id+'.wrong'))[0],404);
+    assert.match((await(await fetch(u+'/api/c/nope',{headers:{'X-Lang':'en'}})).json()).error,/can't be found/);
     const e=sample();e.to='新名字';assert.equal((await j('/api/edit/'+key,'PUT',e))[0],200);assert.equal((await j('/api/c/'+id))[1].to,'新名字');
     const raw=await fetch(u+'/..%2fserver.js');assert.equal(raw.status,404);assert.equal((await fetch(u+'/c/'+id)).status,200);assert.match(await(await fetch(u+'/config.js')).text(),/HOSTED/);
     assert.match((await fetch(u+'/style.css')).headers.get('content-type'),/css/);
